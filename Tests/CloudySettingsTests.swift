@@ -57,7 +57,6 @@ final class CloudySettingsTests: XCTestCase {
     }
 
     @MainActor
-    @MainActor
     func testGamingCursorAndAutomaticModePreferencesPersistAndReset() throws {
         let suiteName = "CloudyGamingPreferences-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
