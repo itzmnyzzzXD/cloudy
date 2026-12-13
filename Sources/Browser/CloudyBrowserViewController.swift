@@ -104,6 +104,14 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         refreshPointerLockState()
     }
 
+    func tearDown() {
+        setGameMode(false)
+        browser?.stopLoading()
+        browser?.configuration.userContentController.removeScriptMessageHandler(forName: "cloudyInput")
+        browser?.navigationDelegate = nil
+        browser?.uiDelegate = nil
+    }
+
     func goBack() {
         guard browser.canGoBack else { return }
         browser.goBack()
