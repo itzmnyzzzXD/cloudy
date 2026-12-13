@@ -157,7 +157,7 @@ private struct CloudyPointerProbe: UIViewRepresentable {
     var onMovement: (CGFloat, CGFloat) -> Void
 
     func makeUIView(context: Context) -> CloudyPointerProbeView {
-        let view = CloudyPointerProbeView()
+        let view = CloudyPointerProbeView(frame: .zero)
         view.onMovement = onMovement
         return view
     }
