@@ -174,6 +174,7 @@ struct CloudyBrowserSessionView: View {
             }
         }
         .statusBarHidden(true)
+        .persistentSystemOverlays(session.gameModeRequested ? .hidden : .visible)
         .preferredColorScheme(.dark)
         .onAppear {
             controlsVisible = settings.showSessionControls
