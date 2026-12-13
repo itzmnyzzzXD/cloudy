@@ -72,10 +72,11 @@ final class CloudyNetworkDiagnosticsModel: ObservableObject {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 15
 
-        let start = ContinuousClock.now
+        let clock = ContinuousClock()
+        let start = clock.now
         do {
             let (_, response) = try await URLSession.shared.data(for: request)
-            let elapsed = start.duration(to: .now)
+            let elapsed = start.duration(to: clock.now)
             let milliseconds = Double(elapsed.components.seconds) * 1_000
                 + Double(elapsed.components.attoseconds) / 1_000_000_000_000_000
             responseTime = milliseconds
