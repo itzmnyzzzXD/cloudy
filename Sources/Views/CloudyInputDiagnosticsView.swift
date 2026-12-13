@@ -9,6 +9,8 @@ struct CloudyInputDiagnosticsView: View {
     @State private var lastDelta = "Move a mouse over the test area"
     @State private var hasSeenPointer = false
     @State private var connectedControllers: [String] = []
+    @State private var connectedMouseCount = 0
+    @State private var hasConnectedKeyboard = false
 
     var body: some View {
         NavigationStack {
@@ -22,7 +24,7 @@ struct CloudyInputDiagnosticsView: View {
                         Text("Check your hardware input")
                             .font(.system(size: 25, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
-                        Text("This test measures pointer movement delivered to Cloudy's native iPad view. It does not prove that GeForce NOW accepts gameplay input.")
+                        Text("This checks devices visible to iPadOS and measures screen-pointer movement. Gaming Mode uses raw mouse deltas after iPadOS grants pointer lock. It does not prove a cloud gaming service accepts gameplay input.")
                             .font(.system(size: 13))
                             .lineSpacing(4)
                             .foregroundStyle(.white.opacity(0.55))
@@ -82,11 +84,11 @@ struct CloudyInputDiagnosticsView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("CONNECTED GAMEPADS")
+                                Text("CONNECTED INPUT DEVICES")
                                     .font(.system(size: 10, weight: .bold, design: .rounded))
                                     .tracking(1.4)
                                     .foregroundStyle(.white.opacity(0.5))
-                                Text(connectedControllers.isEmpty ? "No controller detected" : "\(connectedControllers.count) controller(s) connected")
+                                Text(connectedControllers.isEmpty ? "No gamepad detected" : "\(connectedControllers.count) gamepad(s) connected")
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(.white)
                             }
@@ -100,8 +102,30 @@ struct CloudyInputDiagnosticsView: View {
                                     .frame(width: 34, height: 34)
                                     .background(settings.theme.accent.opacity(0.12), in: Circle())
                             }
-                            .accessibilityLabel("Refresh connected controllers")
+                            .accessibilityLabel("Refresh connected input devices")
                         }
+
+                        HStack {
+                            Label("Mouse", systemImage: "computermouse")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.7))
+                            Spacer()
+                            Text(connectedMouseCount == 0 ? "Not detected" : "(connectedMouseCount) connected")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(connectedMouseCount == 0 ? .white.opacity(0.42) : settings.theme.accent)
+                        }
+
+                        HStack {
+                            Label("Keyboard", systemImage: "keyboard")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.7))
+                            Spacer()
+                            Text(hasConnectedKeyboard ? "Connected" : "Not detected")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(hasConnectedKeyboard ? settings.theme.accent : .white.opacity(0.42))
+                        }
+
+                        Divider().overlay(.white.opacity(0.1))
 
                         if connectedControllers.isEmpty {
                             Text("Pair an Xbox, PlayStation or supported MFi controller in iPad Settings → Bluetooth, then refresh.")
@@ -161,6 +185,8 @@ struct CloudyInputDiagnosticsView: View {
     }
 
     private func refreshControllers() {
+        connectedMouseCount = GCMouse.mice().count
+        hasConnectedKeyboard = GCKeyboard.coalesced != nil
         connectedControllers = GCController.controllers().map {
             $0.vendorName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
                 ? ($0.vendorName ?? "Connected controller")
