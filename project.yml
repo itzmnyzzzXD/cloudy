@@ -12,14 +12,19 @@ settings:
     GENERATE_INFOPLIST_FILE: "YES"
     SUPPORTS_MACCATALYST: "NO"
     ENABLE_PREVIEWS: "YES"
-    MARKETING_VERSION: "0.2.0"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "0.3.0"
+    CURRENT_PROJECT_VERSION: "3"
 targets:
   Cloudy:
     type: application
     platform: iOS
     sources:
       - path: Sources
+    preBuildScripts:
+      - path: scripts/build-rust-core.sh
+        name: Build Rust input core
+        basedOnDependencyAnalysis: false
+        showEnvVars: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.itzmnyzzz.cloudy
@@ -33,7 +38,10 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridge/CloudyCore.h
         ENABLE_TESTABILITY: YES
+        "OTHER_LDFLAGS[sdk=iphoneos*]": "$(inherited) -L$(SRCROOT)/rust-core/build/iphoneos -lcloudy_core"
+        "OTHER_LDFLAGS[sdk=iphonesimulator*]": "$(inherited) -L$(SRCROOT)/rust-core/build/iphonesimulator -lcloudy_core"
   CloudyTests:
     type: bundle.unit-test
     platform: iOS
