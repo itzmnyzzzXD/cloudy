@@ -9,6 +9,7 @@ struct CloudyHomeView: View {
     @State private var showingGuide = false
     @State private var showingNetworkDiagnostics = false
     @State private var showingGeForceNowSetup = false
+    @State private var showingFullScreenHelp = false
     @State private var selectedURL = URL(string: "https://play.geforcenow.com")!
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
@@ -19,8 +20,14 @@ struct CloudyHomeView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 26) {
+                    CloudySceneFullScreenEnabler()
+                        .frame(width: 1, height: 1)
+                        .opacity(0)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                     header
                     heroCard
+                    fullScreenModeCard
                     inputStatus
 
                     HStack {
@@ -155,11 +162,50 @@ struct CloudyHomeView: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $showingFullScreenHelp) {
+            CloudyFullScreenHelpView()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .fullScreenCover(isPresented: $showingBrowser) {
             CloudyBrowserSessionView(startURL: selectedURL)
                 .environmentObject(settings)
         }
         .tint(settings.theme.accent)
+    }
+
+    private var fullScreenModeCard: some View {
+        Button {
+            showingFullScreenHelp = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(settings.theme.accent)
+                    .frame(width: 40, height: 40)
+                    .background(settings.theme.accent.opacity(0.13), in: RoundedRectangle(cornerRadius: 13))
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Full-screen display")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text("iPadOS 27 controls this in Multitasking & Gestures")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.48))
+                        .multilineTextAlignment(.leading)
+                }
+
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.38))
+            }
+            .padding(13)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 17).stroke(.white.opacity(0.08), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 
     private func launch(_ url: URL) {
@@ -432,5 +478,31 @@ struct CloudyHomeView: View {
                 .foregroundStyle(.white.opacity(0.38))
         }
         .padding(.top, 2)
+    }
+}
+
+
+private struct CloudySceneFullScreenEnabler: UIViewRepresentable {
+    func makeUIView(context: Context) -> CloudySceneFullScreenView {
+        CloudySceneFullScreenView(frame: .zero)
+    }
+
+    func updateUIView(_ view: CloudySceneFullScreenView, context: Context) {
+        view.updateFullScreenAvailability()
+    }
+}
+
+private final class CloudySceneFullScreenView: UIView {
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        updateFullScreenAvailability()
+    }
+
+    func updateFullScreenAvailability() {
+        guard #available(iOS 26.0, *),
+              let restrictions = window?.windowScene?.sizeRestrictions else {
+            return
+        }
+        restrictions.allowsFullScreen = true
     }
 }
