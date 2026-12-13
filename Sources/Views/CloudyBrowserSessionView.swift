@@ -113,9 +113,7 @@ struct CloudyBrowserSessionView: View {
         .preferredColorScheme(.dark)
         .onAppear {
             controlsVisible = settings.showSessionControls
-            settings.keepScreenAwake
-                ? (UIApplication.shared.isIdleTimerDisabled = true)
-                : (UIApplication.shared.isIdleTimerDisabled = false)
+            UIApplication.shared.isIdleTimerDisabled = settings.keepScreenAwake
         }
         .onDisappear {
             session.controller?.tearDown()
