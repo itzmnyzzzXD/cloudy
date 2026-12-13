@@ -167,6 +167,6 @@ private struct CloudyBrowserHost: UIViewControllerRepresentable {
     }
 
     static func dismantleUIViewController(_ controller: CloudyBrowserViewController, coordinator: ()) {
-        controller.setGameMode(false)
+        controller.tearDown()
     }
 }
