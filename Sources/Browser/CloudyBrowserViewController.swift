@@ -566,7 +566,7 @@ private final class CloudyPointerStyleProvider: NSObject, UIPointerInteractionDe
         }
 
         path.apply(CGAffineTransform(scaleX: scale, y: scale))
-        let shape = UIPointerShape(path: path.cgPath)
+        let shape = UIPointerShape.path(path)
         return UIPointerStyle(shape: shape, constrainedAxes: [])
     }
 }
