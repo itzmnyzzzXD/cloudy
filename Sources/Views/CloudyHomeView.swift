@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct CloudyHomeView: View {
     @EnvironmentObject private var settings: CloudySettings
@@ -18,13 +19,13 @@ struct CloudyHomeView: View {
         ZStack {
             background
 
+            CloudySceneFullScreenEnabler()
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 26) {
-                    CloudySceneFullScreenEnabler()
-                        .frame(width: 1, height: 1)
-                        .opacity(0)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
                     header
                     heroCard
                     fullScreenModeCard
