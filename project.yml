@@ -21,7 +21,7 @@ targets:
     sources:
       - path: Sources
     preBuildScripts:
-      - path: scripts/build-rust-core.sh
+      - script: /bin/bash "$SRCROOT/scripts/build-rust-core.sh"
         name: Build Rust input core
         basedOnDependencyAnalysis: false
         showEnvVars: false
