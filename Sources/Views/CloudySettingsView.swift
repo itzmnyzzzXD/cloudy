@@ -31,6 +31,16 @@ struct CloudySettingsView: View {
                         }
                     }
 
+                    Picker("Gaming cursor", selection: $settings.cursorRenderingMode) {
+                        ForEach(CloudyCursorRenderingMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+
+                    Text(settings.cursorRenderingMode.subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("Pointer size")
@@ -79,10 +89,11 @@ struct CloudySettingsView: View {
                 }
 
                 Section("Gaming session") {
+                    Toggle("Automatically enter Gaming Mode", isOn: $settings.autoEnterGamingMode)
                     Toggle("Request desktop website", isOn: $settings.useDesktopSite)
                     Toggle("Keep iPad awake during sessions", isOn: $settings.keepScreenAwake)
                     Toggle("Show session controls by default", isOn: $settings.showSessionControls)
-                    Text("Desktop mode changes WebKit's preferred content mode. It does not bypass website or NVIDIA input restrictions.")
+                    Text("Cloudy can enter its own immersive mode automatically and request pointer lock. iPadOS still decides whether the pointer is actually locked; full-screen and foreground-active conditions apply.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
