@@ -74,20 +74,23 @@ jobs:
 
       - name: Run unit tests on iPad simulator
         run: |
+          set -o pipefail
           xcodebuild \
             -project Cloudy.xcodeproj \
             -scheme Cloudy \
             -configuration Debug \
             -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.device_id }}" \
+            -resultBundlePath "$RUNNER_TEMP/CloudyTests.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
-            test
+            test 2>&1 | tee "$RUNNER_TEMP/CloudyTests.log"
 
-      - name: Upload build logs on failure
+      - name: Upload build logs and test results on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: cloudy-xcode-logs
+          name: cloudy-xcode-diagnostics
           path: |
+            ${{ runner.temp }}/CloudyTests.xcresult
+            ${{ runner.temp }}/CloudyTests.log
             ~/Library/Logs/DiagnosticReports
-            /tmp/CloudyBuild
           if-no-files-found: ignore
