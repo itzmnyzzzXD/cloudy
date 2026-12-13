@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import GameController
 
 struct CloudyInputDiagnosticsView: View {
     @EnvironmentObject private var settings: CloudySettings
@@ -7,6 +8,7 @@ struct CloudyInputDiagnosticsView: View {
     @State private var movementCount = 0
     @State private var lastDelta = "Move a mouse over the test area"
     @State private var hasSeenPointer = false
+    @State private var connectedControllers: [String] = []
 
     var body: some View {
         NavigationStack {
@@ -78,6 +80,46 @@ struct CloudyInputDiagnosticsView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("CONNECTED GAMEPADS")
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .tracking(1.4)
+                                    .foregroundStyle(.white.opacity(0.5))
+                                Text(connectedControllers.isEmpty ? "No controller detected" : "\(connectedControllers.count) controller(s) connected")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.white)
+                            }
+                            Spacer()
+                            Button {
+                                refreshControllers()
+                            } label: {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(settings.theme.accent)
+                                    .frame(width: 34, height: 34)
+                                    .background(settings.theme.accent.opacity(0.12), in: Circle())
+                            }
+                            .accessibilityLabel("Refresh connected controllers")
+                        }
+
+                        if connectedControllers.isEmpty {
+                            Text("Pair an Xbox, PlayStation or supported MFi controller in iPad Settings → Bluetooth, then refresh.")
+                                .font(.system(size: 11))
+                                .lineSpacing(3)
+                                .foregroundStyle(.white.opacity(0.47))
+                        } else {
+                            ForEach(Array(connectedControllers.enumerated()), id: \.offset) { _, name in
+                                Label(name, systemImage: "gamecontroller.fill")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(settings.theme.accent)
+                            }
+                        }
+                    }
+                    .padding(17)
+                    .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 18))
+
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("WHAT THIS TEST CAN CONFIRM")
                             .font(.system(size: 10, weight: .bold, design: .rounded))
                             .tracking(1.5)
@@ -115,6 +157,15 @@ struct CloudyInputDiagnosticsView: View {
         }
         .preferredColorScheme(.dark)
         .tint(settings.theme.accent)
+        .onAppear(perform: refreshControllers)
+    }
+
+    private func refreshControllers() {
+        connectedControllers = GCController.controllers().map {
+            $0.vendorName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+                ? ($0.vendorName ?? "Connected controller")
+                : "Connected controller"
+        }
     }
 
     private func metricCard(title: String, value: String) -> some View {
