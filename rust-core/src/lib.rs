@@ -69,13 +69,7 @@ mod tests {
     #[test]
     fn sensitivity_is_applied() {
         let out = cloudy_transform_delta(10.0, -4.0, 2.0, 0.0);
-        assert_eq!(
-            out,
-            CloudyDelta {
-                dx: 20.0,
-                dy: -8.0
-            }
-        );
+        assert_eq!(out, CloudyDelta { dx: 20.0, dy: -8.0 });
     }
 
     #[test]
