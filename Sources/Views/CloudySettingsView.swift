@@ -31,13 +31,60 @@ struct CloudySettingsView: View {
                         }
                     }
 
-                    Picker("Gaming cursor", selection: $settings.cursorRenderingMode) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Gaming cursor")
+                            .font(.subheadline.weight(.semibold))
+
                         ForEach(CloudyCursorRenderingMode.allCases) { mode in
-                            Text(mode.title).tag(mode)
+                            let isSelected = settings.cursorRenderingMode == mode
+
+                            Button {
+                                settings.cursorRenderingMode = mode
+                            } label: {
+                                HStack(spacing: 12) {
+                                    GamingCursorModePreview(mode: mode)
+                                        .frame(width: 76, height: 58)
+
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(mode.title)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                        Text(mode.subtitle)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+
+                                    Spacer(minLength: 4)
+
+                                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 19, weight: .semibold))
+                                        .foregroundStyle(
+                                            isSelected ? settings.theme.accent : Color.white.opacity(0.5)
+                                        )
+                                }
+                                .padding(10)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(
+                                    isSelected
+                                        ? settings.theme.accent.opacity(0.13)
+                                        : Color.primary.opacity(0.035),
+                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .stroke(
+                                            isSelected ? settings.theme.accent.opacity(0.65) : Color.primary.opacity(0.08),
+                                            lineWidth: 1
+                                        )
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(mode.title). \(mode.subtitle)")
                         }
                     }
 
-                    Text(settings.cursorRenderingMode.subtitle)
+                    Text("The cursor is drawn by Cloudy above the webpage. When iPadOS grants pointer lock, it changes to a centered aiming reticle.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
 
@@ -89,11 +136,11 @@ struct CloudySettingsView: View {
                 }
 
                 Section("Gaming session") {
-                    Toggle("Automatically enter Gaming Mode", isOn: $settings.autoEnterGamingMode)
+                    Toggle("Auto-start Gaming Mode", isOn: $settings.autoEnterGamingMode)
                     Toggle("Request desktop website", isOn: $settings.useDesktopSite)
                     Toggle("Keep iPad awake during sessions", isOn: $settings.keepScreenAwake)
                     Toggle("Show session controls by default", isOn: $settings.showSessionControls)
-                    Text("Cloudy can enter its own immersive mode automatically and request pointer lock. iPadOS still decides whether the pointer is actually locked; full-screen and foreground-active conditions apply.")
+                    Text("When enabled, Cloudy opens browser sessions in immersive Gaming Mode and requests pointer lock again when the app returns to the foreground. The native lock is controlled by iPadOS and requires Cloudy to be full-screen and active.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -219,5 +266,54 @@ struct CloudySettingsView: View {
         }
         .preferredColorScheme(.dark)
         .tint(settings.theme.accent)
+    }
+}
+
+
+private struct GamingCursorModePreview: View {
+    let mode: CloudyCursorRenderingMode
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.primary.opacity(0.06))
+
+            if mode == .robloxLike {
+                Image(systemName: "arrow.up.left")
+                    .font(.system(size: 34, weight: .regular))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.9), radius: 1, x: 1, y: 1)
+            } else {
+                ZStack {
+                    Circle()
+                        .stroke(Color.white.opacity(0.9), lineWidth: 1.7)
+                        .frame(width: 19, height: 19)
+
+                    Path { path in
+                        path.move(to: CGPoint(x: 38, y: 5))
+                        path.addLine(to: CGPoint(x: 38, y: 15))
+                        path.move(to: CGPoint(x: 38, y: 43))
+                        path.addLine(to: CGPoint(x: 38, y: 53))
+                        path.move(to: CGPoint(x: 8, y: 29))
+                        path.addLine(to: CGPoint(x: 27, y: 29))
+                        path.move(to: CGPoint(x: 49, y: 29))
+                        path.addLine(to: CGPoint(x: 68, y: 29))
+                    }
+                    .stroke(Color.white.opacity(0.95), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+
+                    Circle()
+                        .fill(Color.teal)
+                        .frame(width: 5, height: 5)
+
+                    Image(systemName: "arrow.up.left")
+                        .font(.system(size: 19, weight: .medium))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.9), radius: 1, x: 1, y: 1)
+                        .offset(x: -12, y: -10)
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityHidden(true)
     }
 }
