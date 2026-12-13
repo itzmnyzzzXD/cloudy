@@ -223,8 +223,14 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
                 return
             }
 
-            let deltaX = (location.x - previous.x) * settings.mouseSensitivity
-            let deltaY = (location.y - previous.y) * settings.mouseSensitivity
+            let transformed = cloudy_transform_delta(
+                Double(location.x - previous.x),
+                Double(location.y - previous.y),
+                settings.mouseSensitivity,
+                settings.pointerAcceleration
+            )
+            let deltaX = CGFloat(transformed.dx)
+            let deltaY = CGFloat(transformed.dy)
             guard abs(deltaX) > 0.01 || abs(deltaY) > 0.01 else { return }
             sendRelativePointerMovement(x: deltaX, y: deltaY)
 
