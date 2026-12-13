@@ -620,6 +620,7 @@ private final class CloudyCursorOverlayView: UIView {
     private var cursorSize: CGFloat = 28
     private var isGamingMode = false
     private var isPointerLocked = false
+    private var hasPointerLocation = false
     private var pointerLocation = CGPoint(x: 40, y: 40)
 
     override init(frame: CGRect) {
@@ -653,6 +654,8 @@ private final class CloudyCursorOverlayView: UIView {
         isHidden = !isGamingMode
         if isPointerLocked {
             pointerLocation = CGPoint(x: bounds.midX, y: bounds.midY)
+        } else if !isGamingMode {
+            hasPointerLocation = false
         }
         setNeedsDisplay()
     }
@@ -664,6 +667,7 @@ private final class CloudyCursorOverlayView: UIView {
             x: min(max(point.x, inset), max(inset, bounds.width - inset)),
             y: min(max(point.y, inset), max(inset, bounds.height - inset))
         )
+        hasPointerLocation = true
         setNeedsDisplay()
     }
 
@@ -672,7 +676,7 @@ private final class CloudyCursorOverlayView: UIView {
 
         if isPointerLocked {
             drawAimReticle(in: context)
-        } else {
+        } else if hasPointerLocation {
             drawArrow(in: context)
         }
     }
@@ -761,8 +765,15 @@ private final class CloudyCursorOverlayView: UIView {
         ticks.lineWidth = 1.5
         ticks.stroke()
 
-        UIColor.systemTeal.setFill()
-        UIBezierPath(ovalIn: CGRect(x: center.x - 1.5, y: center.y - 1.5, width: 3, height: 3)).fill()
+        let centerDotSize: CGFloat = renderingMode == .robloxLike ? 2.5 : 3.5
+        (renderingMode == .robloxLike ? UIColor.white : UIColor.systemTeal).setFill()
+        let centerDot = UIBezierPath(ovalIn: CGRect(
+            x: center.x - centerDotSize / 2,
+            y: center.y - centerDotSize / 2,
+            width: centerDotSize,
+            height: centerDotSize
+        ))
+        centerDot.fill()
         context.restoreGState()
     }
 }
