@@ -5,17 +5,17 @@ import WebKit
 final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private let settings: CloudySettings
     private weak var session: CloudyBrowserSessionModel?
+    private let startURL: URL
     private var browser: WKWebView!
     private var gameModeRequested = false
     private var previousPointerLocation: CGPoint?
     private var lockObserver: NSObjectProtocol?
-    private let startURL = URL(string: "https://play.geforcenow.com")!
+    private var pointerStyler: CloudyPointerStyleProvider?
 
-    private static let desktopUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
-
-    init(settings: CloudySettings, session: CloudyBrowserSessionModel) {
+    init(settings: CloudySettings, session: CloudyBrowserSessionModel, startURL: URL) {
         self.settings = settings
         self.session = session
+        self.startURL = startURL
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -85,21 +85,33 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
 
     func updateSettings() {
         guard browser != nil else { return }
-        browser.customUserAgent = settings.useDesktopSite ? Self.desktopUserAgent : nil
+
+        pointerStyler?.cursorStyle = settings.cursorStyle
+        pointerStyler?.cursorSize = CGFloat(settings.cursorSize)
         applyCursorStyle()
+
         browser.evaluateJavaScript(
             "window.__cloudyNativeInput?.setInvertScroll(\(settings.invertScroll ? "true" : "false"));",
             completionHandler: nil
         )
+
+        UIApplication.shared.isIdleTimerDisabled = settings.keepScreenAwake
     }
 
     func setGameMode(_ enabled: Bool) {
-        guard gameModeRequested != enabled else { return }
+        if gameModeRequested == enabled {
+            setNeedsUpdateOfPrefersPointerLocked()
+            refreshPointerLockState()
+            return
+        }
+
         gameModeRequested = enabled
         session?.setRequested(enabled)
+
         if !enabled {
             previousPointerLocation = nil
         }
+
         setNeedsUpdateOfPrefersPointerLocked()
         refreshPointerLockState()
     }
@@ -110,6 +122,7 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         browser?.configuration.userContentController.removeScriptMessageHandler(forName: "cloudyInput")
         browser?.navigationDelegate = nil
         browser?.uiDelegate = nil
+        UIApplication.shared.isIdleTimerDisabled = false
     }
 
     func goBack() {
@@ -130,7 +143,7 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         let contentController = WKUserContentController()
         contentController.add(self, name: "cloudyInput")
 
-        let cursorData = Data(settings.cursorStyle.svg.utf8).base64EncodedString()
+        let cursorData = Data(settings.cursorStyle.svg(size: settings.cursorSize).utf8).base64EncodedString()
         let cursorScript = Self.cursorInstallerScript.replacingOccurrences(
             of: "__INITIAL_CURSOR__",
             with: cursorData
@@ -153,8 +166,12 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
 
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = contentController
+        configuration.websiteDataStore = .default()
         configuration.allowsInlineMediaPlayback = true
+        configuration.allowsPictureInPictureMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
+        configuration.defaultWebpagePreferences.preferredContentMode = settings.useDesktopSite ? .desktop : .mobile
 
         browser = WKWebView(frame: .zero, configuration: configuration)
         browser.translatesAutoresizingMaskIntoConstraints = false
@@ -166,7 +183,10 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         browser.allowsBackForwardNavigationGestures = true
         browser.navigationDelegate = self
         browser.uiDelegate = self
-        browser.customUserAgent = settings.useDesktopSite ? Self.desktopUserAgent : nil
+
+        let styler = CloudyPointerStyleProvider(style: settings.cursorStyle, size: CGFloat(settings.cursorSize))
+        pointerStyler = styler
+        browser.addInteraction(UIPointerInteraction(delegate: styler))
 
         view.addSubview(browser)
         NSLayoutConstraint.activate([
@@ -228,17 +248,20 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
     private func refreshPointerLockState() {
         let isLocked = view.window?.windowScene?.pointerLockState?.isLocked ?? false
         session?.setLocked(isLocked)
+
         browser?.evaluateJavaScript(
             "window.__cloudyNativeInput?.setLocked(\(isLocked ? "true" : "false"));",
             completionHandler: nil
         )
+
         if !isLocked {
             previousPointerLocation = nil
         }
     }
 
     private func applyCursorStyle() {
-        let encoded = Data(settings.cursorStyle.svg.utf8).base64EncodedString()
+        let svg = settings.cursorStyle.svg(size: settings.cursorSize)
+        let encoded = Data(svg.utf8).base64EncodedString()
         let script = "window.__cloudySetCursor?.('\(encoded)');"
         browser?.evaluateJavaScript(script, completionHandler: nil)
     }
@@ -262,7 +285,18 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         }
     }
 
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        session?.setLoading(true)
+        session?.updatePage(
+            title: "Loading…",
+            url: webView.url,
+            canGoBack: webView.canGoBack,
+            canGoForward: webView.canGoForward
+        )
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        session?.setLoading(false)
         session?.updatePage(
             title: webView.title,
             url: webView.url,
@@ -272,16 +306,8 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         updateSettings()
     }
 
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        session?.updatePage(
-            title: "Loading…",
-            url: webView.url,
-            canGoBack: webView.canGoBack,
-            canGoForward: webView.canGoForward
-        )
-    }
-
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        session?.setLoading(false)
         session?.updatePage(
             title: "Page failed to load",
             url: webView.url,
@@ -291,6 +317,7 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        session?.setLoading(false)
         session?.updatePage(
             title: "Connection failed",
             url: webView.url,
@@ -302,21 +329,31 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
     func webView(
         _ webView: WKWebView,
         decidePolicyFor navigationAction: WKNavigationAction,
-        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+        preferences: WKWebpagePreferences,
+        decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
     ) {
         guard let url = navigationAction.request.url else {
-            decisionHandler(.cancel)
+            decisionHandler(.cancel, preferences)
             return
         }
+
+        preferences.preferredContentMode = settings.useDesktopSite ? .desktop : .mobile
 
         if navigationAction.targetFrame == nil {
             webView.load(navigationAction.request)
-            decisionHandler(.cancel)
+            decisionHandler(.cancel, preferences)
             return
         }
 
-        let scheme = url.scheme?.lowercased()
-        decisionHandler((scheme == "https" || scheme == "http") ? .allow : .cancel)
+        switch url.scheme?.lowercased() {
+        case "https", "http":
+            decisionHandler(.allow, preferences)
+        case "mailto", "tel":
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+            decisionHandler(.cancel, preferences)
+        default:
+            decisionHandler(.cancel, preferences)
+        }
     }
 
     func webView(
@@ -341,7 +378,7 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
             style.id = "__cloudy_cursor_style";
             (document.head || document.documentElement).appendChild(style);
           }
-          const cursor = 'url("data:image/svg+xml;base64,' + base64 + '") 2 2, default';
+          const cursor = 'url("data:image/svg+xml;base64,' + base64 + '") 2 2, auto';
           style.textContent = 'html, body, * { cursor: ' + cursor + ' !important; } input, textarea, [contenteditable="true"] { cursor: text !important; }';
         } catch (_) {}
       };
@@ -355,49 +392,75 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         ? window.webkit.messageHandlers.cloudyInput
         : null;
 
-      let locked = false;
+      let nativeLocked = false;
       let lockedElement = null;
       let invertScroll = false;
+      let pendingLock = null;
 
-      const emitLockChange = () => {
+      const dispatchLockChange = () => {
         try { document.dispatchEvent(new Event("pointerlockchange")); } catch (_) {}
       };
 
       try {
-        if (!("pointerLockElement" in document)) {
-          Object.defineProperty(document, "pointerLockElement", {
-            configurable: true,
-            get: () => locked ? lockedElement : null
-          });
-        }
-      } catch (_) {}
+        Object.defineProperty(document, "pointerLockElement", {
+          configurable: true,
+          get: () => nativeLocked ? lockedElement : null
+        });
 
-      try {
-        if (!Element.prototype.requestPointerLock) {
-          Element.prototype.requestPointerLock = function() {
-            lockedElement = this;
-            if (nativeBridge) nativeBridge.postMessage({ type: "lock" });
-            return Promise.resolve();
-          };
-        }
-        if (!document.exitPointerLock) {
-          document.exitPointerLock = function() {
-            if (nativeBridge) nativeBridge.postMessage({ type: "unlock" });
-          };
-        }
+        Element.prototype.requestPointerLock = function() {
+          const requestedElement = this;
+          return new Promise((resolve, reject) => {
+            if (!nativeBridge) {
+              reject(new DOMException("Native pointer lock is unavailable.", "NotSupportedError"));
+              return;
+            }
+
+            lockedElement = requestedElement;
+            pendingLock = { resolve, reject };
+            nativeBridge.postMessage({ type: "lock" });
+
+            window.setTimeout(() => {
+              if (!nativeLocked && pendingLock && pendingLock.reject === reject) {
+                pendingLock = null;
+                lockedElement = null;
+                reject(new DOMException("iPadOS did not grant pointer lock.", "NotAllowedError"));
+              }
+            }, 1800);
+          });
+        };
+
+        document.exitPointerLock = function() {
+          if (nativeBridge) nativeBridge.postMessage({ type: "unlock" });
+        };
       } catch (_) {}
 
       window.__cloudyNativeInput = {
         setLocked(value) {
-          locked = Boolean(value);
-          if (!locked) lockedElement = null;
-          emitLockChange();
+          const wasLocked = nativeLocked;
+          nativeLocked = Boolean(value);
+
+          if (nativeLocked && pendingLock) {
+            const request = pendingLock;
+            pendingLock = null;
+            request.resolve();
+          }
+
+          if (!nativeLocked) {
+            lockedElement = null;
+          }
+
+          if (wasLocked !== nativeLocked) {
+            dispatchLockChange();
+          }
         },
+
         setInvertScroll(value) {
           invertScroll = Boolean(value);
         },
+
         move(dx, dy) {
-          if (!locked) return;
+          if (!nativeLocked) return;
+
           const target = lockedElement || document;
           const mouseEvent = new MouseEvent("mousemove", {
             bubbles: true,
@@ -407,10 +470,12 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
             clientY: 0,
             buttons: 0
           });
+
           try {
             Object.defineProperty(mouseEvent, "movementX", { get: () => dx });
             Object.defineProperty(mouseEvent, "movementY", { get: () => dy });
           } catch (_) {}
+
           target.dispatchEvent(mouseEvent);
 
           if (typeof PointerEvent !== "undefined") {
@@ -418,9 +483,17 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
               bubbles: true,
               cancelable: true,
               pointerType: "mouse",
+              isPrimary: true,
               clientX: 0,
-              clientY: 0
+              clientY: 0,
+              buttons: 0
             });
+
+            try {
+              Object.defineProperty(pointerEvent, "movementX", { get: () => dx });
+              Object.defineProperty(pointerEvent, "movementY", { get: () => dy });
+            } catch (_) {}
+
             target.dispatchEvent(pointerEvent);
           }
         }
@@ -428,8 +501,10 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
 
       window.addEventListener("wheel", (event) => {
         if (!invertScroll) return;
+
         const originalDeltaY = event.deltaY;
         const originalDeltaX = event.deltaX;
+
         try {
           Object.defineProperty(event, "deltaY", { get: () => -originalDeltaY });
           Object.defineProperty(event, "deltaX", { get: () => -originalDeltaX });
@@ -437,4 +512,61 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
       }, { capture: true, passive: true });
     })();
     """
+}
+
+@MainActor
+private final class CloudyPointerStyleProvider: NSObject, UIPointerInteractionDelegate {
+    var cursorStyle: CloudyCursorStyle
+    var cursorSize: CGFloat
+
+    init(style: CloudyCursorStyle, size: CGFloat) {
+        cursorStyle = style
+        cursorSize = size
+    }
+
+    func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
+        let scale = max(0.55, min(1.45, cursorSize / 28))
+        let path = UIBezierPath()
+
+        switch cursorStyle {
+        case .windows11:
+            path.move(to: CGPoint(x: 2, y: 1))
+            path.addLine(to: CGPoint(x: 2, y: 29))
+            path.addLine(to: CGPoint(x: 9, y: 22))
+            path.addLine(to: CGPoint(x: 14, y: 34))
+            path.addLine(to: CGPoint(x: 19, y: 32))
+            path.addLine(to: CGPoint(x: 14, y: 20))
+            path.addLine(to: CGPoint(x: 25, y: 20))
+            path.close()
+        case .classic:
+            path.move(to: CGPoint(x: 2, y: 1))
+            path.addLine(to: CGPoint(x: 2, y: 26))
+            path.addLine(to: CGPoint(x: 8, y: 20))
+            path.addLine(to: CGPoint(x: 12, y: 30))
+            path.addLine(to: CGPoint(x: 16, y: 28))
+            path.addLine(to: CGPoint(x: 12, y: 18))
+            path.addLine(to: CGPoint(x: 22, y: 18))
+            path.close()
+        case .minimal:
+            path.append(UIBezierPath(ovalIn: CGRect(x: 6, y: 6, width: 12, height: 12)))
+        case .crosshair:
+            path.move(to: CGPoint(x: 11, y: 0))
+            path.addLine(to: CGPoint(x: 17, y: 0))
+            path.addLine(to: CGPoint(x: 17, y: 8))
+            path.addLine(to: CGPoint(x: 24, y: 8))
+            path.addLine(to: CGPoint(x: 24, y: 14))
+            path.addLine(to: CGPoint(x: 17, y: 14))
+            path.addLine(to: CGPoint(x: 17, y: 24))
+            path.addLine(to: CGPoint(x: 11, y: 24))
+            path.addLine(to: CGPoint(x: 11, y: 14))
+            path.addLine(to: CGPoint(x: 4, y: 14))
+            path.addLine(to: CGPoint(x: 4, y: 8))
+            path.addLine(to: CGPoint(x: 11, y: 8))
+            path.close()
+        }
+
+        path.apply(CGAffineTransform(scaleX: scale, y: scale))
+        let shape = UIPointerShape(path: path.cgPath)
+        return UIPointerStyle(shape: shape, constrainedAxes: [])
+    }
 }
