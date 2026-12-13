@@ -11,6 +11,7 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
     private var previousPointerLocation: CGPoint?
     private var lockObserver: NSObjectProtocol?
     private var pointerStyler: CloudyPointerStyleProvider?
+    private var cursorOverlay: CloudyCursorOverlayView?
 
     init(settings: CloudySettings, session: CloudyBrowserSessionModel, startURL: URL) {
         self.settings = settings
@@ -88,8 +89,12 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         browser.becomeFirstResponder()
-        setNeedsUpdateOfPrefersPointerLocked()
-        refreshPointerLockState()
+        if settings.autoEnterGamingMode {
+            setGameMode(true)
+        } else {
+            setNeedsUpdateOfPrefersPointerLocked()
+            refreshPointerLockState()
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -108,6 +113,8 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
 
         pointerStyler?.cursorStyle = settings.cursorStyle
         pointerStyler?.cursorSize = CGFloat(settings.cursorSize)
+        pointerStyler?.usesNativeOverlay = gameModeRequested
+        updateCursorOverlay()
         applyCursorStyle()
 
         browser.evaluateJavaScript(
@@ -128,10 +135,14 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         gameModeRequested = enabled
         session?.setRequested(enabled)
 
-        if !enabled {
+        if enabled {
+            browser?.becomeFirstResponder()
+        } else {
             previousPointerLocation = nil
         }
 
+        pointerStyler?.usesNativeOverlay = enabled
+        updateCursorOverlay()
         setNeedsUpdateOfPrefersPointerLocked()
         refreshPointerLockState()
     }
@@ -209,12 +220,23 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         browser.addInteraction(UIPointerInteraction(delegate: styler))
 
         view.addSubview(browser)
+
+        let overlay = CloudyCursorOverlayView(frame: .zero)
+        cursorOverlay = overlay
+        view.addSubview(overlay)
+
         NSLayoutConstraint.activate([
             browser.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             browser.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             browser.topAnchor.constraint(equalTo: view.topAnchor),
-            browser.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            browser.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            overlay.leadingAnchor.constraint(equalTo: browser.leadingAnchor),
+            overlay.trailingAnchor.constraint(equalTo: browser.trailingAnchor),
+            overlay.topAnchor.constraint(equalTo: browser.topAnchor),
+            overlay.bottomAnchor.constraint(equalTo: browser.bottomAnchor)
         ])
+
+        updateCursorOverlay()
     }
 
     private func configurePointerTracking() {
@@ -231,10 +253,12 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         switch recognizer.state {
         case .began:
             previousPointerLocation = location
+            cursorOverlay?.move(to: location)
 
         case .changed:
             let previous = previousPointerLocation
             previousPointerLocation = location
+            cursorOverlay?.move(to: location)
 
             guard
                 let previous,
@@ -274,6 +298,7 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
     private func refreshPointerLockState() {
         let isLocked = view.window?.windowScene?.pointerLockState?.isLocked ?? false
         session?.setLocked(isLocked)
+        updateCursorOverlay(isLocked: isLocked)
 
         browser?.evaluateJavaScript(
             "window.__cloudyNativeInput?.setLocked(\(isLocked ? "true" : "false"));",
@@ -283,6 +308,17 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         if !isLocked {
             previousPointerLocation = nil
         }
+    }
+
+    private func updateCursorOverlay(isLocked: Bool? = nil) {
+        let locked = isLocked ?? (view.window?.windowScene?.pointerLockState?.isLocked ?? false)
+        pointerStyler?.usesNativeOverlay = gameModeRequested
+        cursorOverlay?.configure(
+            mode: settings.cursorRenderingMode,
+            size: CGFloat(settings.cursorSize),
+            isGamingMode: gameModeRequested,
+            isPointerLocked: locked
+        )
     }
 
     private func applyCursorStyle() {
@@ -541,9 +577,163 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
 }
 
 @MainActor
+private final class CloudyCursorOverlayView: UIView {
+    private var renderingMode: CloudyCursorRenderingMode = .cloudy
+    private var cursorSize: CGFloat = 28
+    private var isGamingMode = false
+    private var isPointerLocked = false
+    private var pointerLocation = CGPoint(x: 40, y: 40)
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+        isUserInteractionEnabled = false
+        accessibilityElementsHidden = true
+        isHidden = true
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        backgroundColor = .clear
+        isOpaque = false
+        isUserInteractionEnabled = false
+        accessibilityElementsHidden = true
+        isHidden = true
+    }
+
+    func configure(
+        mode: CloudyCursorRenderingMode,
+        size: CGFloat,
+        isGamingMode: Bool,
+        isPointerLocked: Bool
+    ) {
+        renderingMode = mode
+        cursorSize = max(16, min(48, size))
+        self.isGamingMode = isGamingMode
+        self.isPointerLocked = isPointerLocked
+        isHidden = !isGamingMode
+        if isPointerLocked {
+            pointerLocation = CGPoint(x: bounds.midX, y: bounds.midY)
+        }
+        setNeedsDisplay()
+    }
+
+    func move(to point: CGPoint) {
+        guard isGamingMode, !isPointerLocked else { return }
+        let inset = max(2, cursorSize * 0.15)
+        pointerLocation = CGPoint(
+            x: min(max(point.x, inset), max(inset, bounds.width - inset)),
+            y: min(max(point.y, inset), max(inset, bounds.height - inset))
+        )
+        setNeedsDisplay()
+    }
+
+    override func draw(_ rect: CGRect) {
+        guard isGamingMode, let context = UIGraphicsGetCurrentContext() else { return }
+
+        if isPointerLocked {
+            drawAimReticle(in: context)
+        } else {
+            drawArrow(in: context)
+        }
+    }
+
+    private func drawArrow(in context: CGContext) {
+        let scale = max(0.6, min(1.5, cursorSize / 28))
+        let path = UIBezierPath()
+
+        if renderingMode == .robloxLike {
+            path.move(to: CGPoint(x: 2, y: 1))
+            path.addLine(to: CGPoint(x: 2, y: 29))
+            path.addLine(to: CGPoint(x: 9, y: 22))
+            path.addLine(to: CGPoint(x: 14, y: 34))
+            path.addLine(to: CGPoint(x: 19, y: 32))
+            path.addLine(to: CGPoint(x: 14, y: 20))
+            path.addLine(to: CGPoint(x: 25, y: 20))
+            path.close()
+        } else {
+            path.move(to: CGPoint(x: 2, y: 1))
+            path.addLine(to: CGPoint(x: 2, y: 28))
+            path.addLine(to: CGPoint(x: 9, y: 21))
+            path.addLine(to: CGPoint(x: 15, y: 34))
+            path.addLine(to: CGPoint(x: 20, y: 31))
+            path.addLine(to: CGPoint(x: 14, y: 19))
+            path.addLine(to: CGPoint(x: 26, y: 17))
+            path.close()
+        }
+
+        context.saveGState()
+        context.translateBy(x: pointerLocation.x, y: pointerLocation.y)
+        context.scaleBy(x: scale, y: scale)
+        context.setShadow(
+            offset: CGSize(width: 0, height: 2),
+            blur: 4,
+            color: UIColor.black.withAlphaComponent(0.55).cgColor
+        )
+
+        UIColor.black.setStroke()
+        path.lineWidth = renderingMode == .robloxLike ? 3.4 : 3.0
+        path.stroke()
+
+        UIColor.white.setFill()
+        path.fill()
+
+        if renderingMode == .cloudy {
+            UIColor.systemTeal.setStroke()
+            path.lineWidth = 1.15
+            path.stroke()
+        }
+
+        context.restoreGState()
+    }
+
+    private func drawAimReticle(in context: CGContext) {
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        let radius: CGFloat = renderingMode == .robloxLike ? 7 : 9
+
+        context.saveGState()
+        context.setShadow(
+            offset: .zero,
+            blur: 5,
+            color: UIColor.black.withAlphaComponent(0.8).cgColor
+        )
+
+        let ring = UIBezierPath(ovalIn: CGRect(
+            x: center.x - radius,
+            y: center.y - radius,
+            width: radius * 2,
+            height: radius * 2
+        ))
+        UIColor.white.setStroke()
+        ring.lineWidth = renderingMode == .robloxLike ? 1.5 : 1.8
+        ring.stroke()
+
+        let ticks = UIBezierPath()
+        let reach: CGFloat = renderingMode == .robloxLike ? 15 : 18
+        ticks.move(to: CGPoint(x: center.x - reach, y: center.y))
+        ticks.addLine(to: CGPoint(x: center.x - radius - 3, y: center.y))
+        ticks.move(to: CGPoint(x: center.x + radius + 3, y: center.y))
+        ticks.addLine(to: CGPoint(x: center.x + reach, y: center.y))
+        ticks.move(to: CGPoint(x: center.x, y: center.y - reach))
+        ticks.addLine(to: CGPoint(x: center.x, y: center.y - radius - 3))
+        ticks.move(to: CGPoint(x: center.x, y: center.y + radius + 3))
+        ticks.addLine(to: CGPoint(x: center.x, y: center.y + reach))
+        UIColor.white.setStroke()
+        ticks.lineWidth = 1.5
+        ticks.stroke()
+
+        UIColor.systemTeal.setFill()
+        UIBezierPath(ovalIn: CGRect(x: center.x - 1.5, y: center.y - 1.5, width: 3, height: 3)).fill()
+        context.restoreGState()
+    }
+}
+
+@MainActor
 private final class CloudyPointerStyleProvider: NSObject, UIPointerInteractionDelegate {
     var cursorStyle: CloudyCursorStyle
     var cursorSize: CGFloat
+    var usesNativeOverlay = false
 
     init(style: CloudyCursorStyle, size: CGFloat) {
         cursorStyle = style
@@ -551,6 +741,10 @@ private final class CloudyPointerStyleProvider: NSObject, UIPointerInteractionDe
     }
 
     func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
+        if usesNativeOverlay {
+            return UIPointerStyle.hidden()
+        }
+
         let scale = max(0.55, min(1.45, cursorSize / 28))
         let path = UIBezierPath()
 
