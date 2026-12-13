@@ -35,6 +35,14 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         gameModeRequested
     }
 
+    override var prefersHomeIndicatorAutoHidden: Bool {
+        gameModeRequested
+    }
+
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge {
+        gameModeRequested ? .all : []
+    }
+
     override var keyCommands: [UIKeyCommand]? {
         var commands = [
             UIKeyCommand(input: "r", modifierFlags: .command, action: #selector(reloadFromKeyboard)),
@@ -154,6 +162,8 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
                 browser?.becomeFirstResponder()
             }
             setNeedsUpdateOfPrefersPointerLocked()
+            setNeedsUpdateOfHomeIndicatorAutoHidden()
+            setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
             refreshPointerLockState()
             return
         }
@@ -168,6 +178,8 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         pointerStyler?.usesNativeOverlay = enabled
         updateCursorOverlay()
         setNeedsUpdateOfPrefersPointerLocked()
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
+        setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
         refreshPointerLockState()
     }
 
