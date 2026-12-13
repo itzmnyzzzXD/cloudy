@@ -6,6 +6,8 @@ struct CloudyHomeView: View {
     @State private var showingSettings = false
     @State private var showingBookmarks = false
     @State private var showingDiagnostics = false
+    @State private var showingGuide = false
+    @State private var showingNetworkDiagnostics = false
     @State private var selectedURL = URL(string: "https://play.geforcenow.com")!
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
@@ -90,6 +92,24 @@ struct CloudyHomeView: View {
                     }
                     .buttonStyle(.plain)
 
+                    HStack(spacing: 12) {
+                        actionTile(
+                            icon: "book.closed.fill",
+                            title: "Setup guide",
+                            subtitle: "Connect to GeForce NOW"
+                        ) {
+                            showingGuide = true
+                        }
+
+                        actionTile(
+                            icon: "network",
+                            title: "Network lab",
+                            subtitle: "Test website reachability"
+                        ) {
+                            showingNetworkDiagnostics = true
+                        }
+                    }
+
                     footer
                 }
                 .padding(.horizontal, 26)
@@ -113,6 +133,18 @@ struct CloudyHomeView: View {
         }
         .sheet(isPresented: $showingDiagnostics) {
             CloudyInputDiagnosticsView()
+                .environmentObject(settings)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showingGuide) {
+            CloudyGuideView()
+                .environmentObject(settings)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showingNetworkDiagnostics) {
+            CloudyNetworkDiagnosticsView()
                 .environmentObject(settings)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
@@ -325,6 +357,35 @@ struct CloudyHomeView: View {
             .padding(13)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 17).stroke(.white.opacity(0.08), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func actionTile(
+        icon: String,
+        title: String,
+        subtitle: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(settings.theme.accent)
+                    .frame(width: 36, height: 36)
+                    .background(settings.theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text(subtitle)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.43))
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, minHeight: 100, alignment: .leading)
+            .padding(14)
+            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 17))
             .overlay(RoundedRectangle(cornerRadius: 17).stroke(.white.opacity(0.08), lineWidth: 1))
         }
         .buttonStyle(.plain)
