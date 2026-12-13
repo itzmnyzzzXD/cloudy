@@ -91,7 +91,7 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         ) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                if self.settings.autoEnterGamingMode || self.gameModeRequested {
+                if self.gameModeRequested {
                     self.requestPointerLock()
                 } else {
                     self.refreshPointerLockState()
@@ -405,7 +405,7 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
             canGoForward: webView.canGoForward
         )
         updateSettings()
-        if settings.autoEnterGamingMode {
+        if gameModeRequested {
             requestPointerLock()
         }
     }
