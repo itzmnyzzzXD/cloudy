@@ -173,7 +173,9 @@ struct CloudySettingsView: View {
             ) {
                 Button("Clear website data", role: .destructive) {
                     CloudyWebsiteDataCleaner.clear {
-                        showingClearDataComplete = true
+                        Task { @MainActor in
+                            showingClearDataComplete = true
+                        }
                     }
                 }
                 Button("Cancel", role: .cancel) {}
