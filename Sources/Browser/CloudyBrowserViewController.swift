@@ -1,5 +1,6 @@
 import UIKit
 import WebKit
+import GameController
 
 @MainActor
 final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
@@ -8,8 +9,9 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
     private let startURL: URL
     private var browser: WKWebView!
     private var gameModeRequested = false
-    private var previousPointerLocation: CGPoint?
     private var lockObserver: NSObjectProtocol?
+    private var mouseObservers: [NSObjectProtocol] = []
+    private var connectedMice: [GCMouse] = []
     private var activeObserver: NSObjectProtocol?
     private var pointerStyler: CloudyPointerStyleProvider?
     private var cursorOverlay: CloudyCursorOverlayView?
@@ -73,6 +75,7 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         view.backgroundColor = .black
         configureBrowser()
         configurePointerTracking()
+        configureRawMouseInput()
 
         lockObserver = NotificationCenter.default.addObserver(
             forName: UIPointerLockState.didChangeNotification,
@@ -125,6 +128,7 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         if let activeObserver {
             NotificationCenter.default.removeObserver(activeObserver)
         }
+        mouseObservers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
     func updateSettings() {
@@ -159,8 +163,6 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
 
         if enabled {
             browser?.becomeFirstResponder()
-        } else {
-            previousPointerLocation = nil
         }
 
         pointerStyler?.usesNativeOverlay = enabled
@@ -184,6 +186,10 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
 
     func tearDown() {
         setGameMode(false)
+        mouseObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        mouseObservers.removeAll()
+        connectedMice.forEach { $0.mouseInput?.mouseMovedHandler = nil }
+        connectedMice.removeAll()
         browser?.stopLoading()
         browser?.configuration.userContentController.removeScriptMessageHandler(forName: "cloudyInput")
         browser?.navigationDelegate = nil
@@ -282,43 +288,73 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         browser.addGestureRecognizer(hover)
     }
 
-    @objc private func handlePointerHover(_ recognizer: UIHoverGestureRecognizer) {
-        let location = recognizer.location(in: browser)
+    /// Game Controller exposes unaccelerated physical mouse deltas. Use those
+    /// only while iPadOS has granted this full-screen scene pointer lock.
+    private func configureRawMouseInput() {
+        let names: [Notification.Name] = [
+            GCMouse.GCMouseDidConnect,
+            GCMouse.GCMouseDidDisconnect,
+            GCMouse.GCMouseDidBecomeCurrent
+        ]
 
-        switch recognizer.state {
-        case .began:
-            previousPointerLocation = location
-            cursorOverlay?.move(to: location)
-
-        case .changed:
-            let previous = previousPointerLocation
-            previousPointerLocation = location
-            cursorOverlay?.move(to: location)
-
-            guard
-                let previous,
-                view.window?.windowScene?.pointerLockState?.isLocked == true
-            else {
-                return
+        for name in names {
+            let observer = NotificationCenter.default.addObserver(
+                forName: name,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    self?.refreshConnectedMice()
+                }
             }
+            mouseObservers.append(observer)
+        }
 
-            let transformed = cloudy_transform_delta(
-                Double(location.x - previous.x),
-                Double(location.y - previous.y),
-                settings.mouseSensitivity,
-                settings.pointerAcceleration
-            )
-            let deltaX = CGFloat(transformed.dx)
-            let deltaY = CGFloat(transformed.dy)
-            guard abs(deltaX) > 0.01 || abs(deltaY) > 0.01 else { return }
-            sendRelativePointerMovement(x: deltaX, y: deltaY)
+        refreshConnectedMice()
+    }
 
-        case .ended, .cancelled, .failed:
-            previousPointerLocation = nil
+    private func refreshConnectedMice() {
+        connectedMice.forEach { $0.mouseInput?.mouseMovedHandler = nil }
+        connectedMice = GCMouse.mice()
 
+        for mouse in connectedMice {
+            guard let input = mouse.mouseInput else { continue }
+            input.mouseMovedHandler = { [weak self] _, deltaX, deltaY in
+                DispatchQueue.main.async { [weak self] in
+                    self?.handleRawMouseDelta(x: deltaX, y: deltaY)
+                }
+            }
+        }
+    }
+
+    private func handleRawMouseDelta(x: Float, y: Float) {
+        guard gameModeRequested, isPointerLocked else { return }
+
+        let transformed = cloudy_transform_delta(
+            Double(x),
+            Double(y),
+            settings.mouseSensitivity,
+            settings.pointerAcceleration
+        )
+        let deltaX = CGFloat(transformed.dx)
+        let deltaY = CGFloat(transformed.dy)
+        guard abs(deltaX) > 0.01 || abs(deltaY) > 0.01 else { return }
+        sendRelativePointerMovement(x: deltaX, y: deltaY)
+    }
+
+    @objc private func handlePointerHover(_ recognizer: UIHoverGestureRecognizer) {
+        guard !isPointerLocked else { return }
+        let location = recognizer.location(in: browser)
+        switch recognizer.state {
+        case .began, .changed:
+            cursorOverlay?.move(to: location)
         default:
             break
         }
+    }
+
+    private var isPointerLocked: Bool {
+        view.window?.windowScene?.pointerLockState?.isLocked == true
     }
 
     private func sendRelativePointerMovement(x: CGFloat, y: CGFloat) {
@@ -340,9 +376,6 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
             completionHandler: nil
         )
 
-        if !isLocked {
-            previousPointerLocation = nil
-        }
     }
 
     private func updateCursorOverlay(isLocked: Bool? = nil) {
