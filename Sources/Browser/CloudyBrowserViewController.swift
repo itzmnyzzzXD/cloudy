@@ -351,6 +351,10 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         cursorOverlay?.configure(
             mode: settings.cursorRenderingMode,
             size: CGFloat(settings.cursorSize),
+            accentColor: settings.cursorAccent.uiColor,
+            opacity: CGFloat(settings.cursorOpacity),
+            reticleScale: CGFloat(settings.reticleScale),
+            showAimReticle: settings.showAimReticle,
             isGamingMode: gameModeRequested,
             isPointerLocked: locked
         )
@@ -618,6 +622,10 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
 private final class CloudyCursorOverlayView: UIView {
     private var renderingMode: CloudyCursorRenderingMode = .cloudy
     private var cursorSize: CGFloat = 28
+    private var accentColor: UIColor = .systemTeal
+    private var cursorOpacity: CGFloat = 1
+    private var reticleScale: CGFloat = 1
+    private var showAimReticle = true
     private var isGamingMode = false
     private var isPointerLocked = false
     private var hasPointerLocation = false
@@ -641,14 +649,30 @@ private final class CloudyCursorOverlayView: UIView {
         isHidden = true
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if isPointerLocked {
+            pointerLocation = CGPoint(x: bounds.midX, y: bounds.midY)
+            setNeedsDisplay()
+        }
+    }
+
     func configure(
         mode: CloudyCursorRenderingMode,
         size: CGFloat,
+        accentColor: UIColor,
+        opacity: CGFloat,
+        reticleScale: CGFloat,
+        showAimReticle: Bool,
         isGamingMode: Bool,
         isPointerLocked: Bool
     ) {
         renderingMode = mode
         cursorSize = max(16, min(48, size))
+        self.accentColor = accentColor
+        cursorOpacity = max(0.35, min(1, opacity))
+        self.reticleScale = max(0.65, min(1.75, reticleScale))
+        self.showAimReticle = showAimReticle
         self.isGamingMode = isGamingMode
         self.isPointerLocked = isPointerLocked
         isHidden = !isGamingMode
@@ -674,11 +698,16 @@ private final class CloudyCursorOverlayView: UIView {
     override func draw(_ rect: CGRect) {
         guard isGamingMode, let context = UIGraphicsGetCurrentContext() else { return }
 
-        if isPointerLocked {
+        context.saveGState()
+        context.setAlpha(cursorOpacity)
+
+        if isPointerLocked && showAimReticle {
             drawAimReticle(in: context)
-        } else if hasPointerLocation {
+        } else if isPointerLocked || hasPointerLocation {
             drawArrow(in: context)
         }
+
+        context.restoreGState()
     }
 
     private func drawArrow(in context: CGContext) {
@@ -722,7 +751,7 @@ private final class CloudyCursorOverlayView: UIView {
         path.fill()
 
         if renderingMode == .cloudy {
-            UIColor.systemTeal.setStroke()
+            accentColor.setStroke()
             path.lineWidth = 1.15
             path.stroke()
         }
@@ -732,7 +761,7 @@ private final class CloudyCursorOverlayView: UIView {
 
     private func drawAimReticle(in context: CGContext) {
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
-        let radius: CGFloat = renderingMode == .robloxLike ? 7 : 9
+        let radius: CGFloat = (renderingMode == .robloxLike ? 7 : 9) * reticleScale
 
         context.saveGState()
         context.setShadow(
@@ -752,7 +781,7 @@ private final class CloudyCursorOverlayView: UIView {
         ring.stroke()
 
         let ticks = UIBezierPath()
-        let reach: CGFloat = renderingMode == .robloxLike ? 15 : 18
+        let reach: CGFloat = (renderingMode == .robloxLike ? 15 : 18) * reticleScale
         ticks.move(to: CGPoint(x: center.x - reach, y: center.y))
         ticks.addLine(to: CGPoint(x: center.x - radius - 3, y: center.y))
         ticks.move(to: CGPoint(x: center.x + radius + 3, y: center.y))
@@ -766,7 +795,7 @@ private final class CloudyCursorOverlayView: UIView {
         ticks.stroke()
 
         let centerDotSize: CGFloat = renderingMode == .robloxLike ? 2.5 : 3.5
-        (renderingMode == .robloxLike ? UIColor.white : UIColor.systemTeal).setFill()
+        accentColor.setFill()
         let centerDot = UIBezierPath(ovalIn: CGRect(
             x: center.x - centerDotSize / 2,
             y: center.y - centerDotSize / 2,
