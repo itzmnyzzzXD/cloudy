@@ -107,6 +107,40 @@ final class CloudySettingsTests: XCTestCase {
     }
 
     @MainActor
+    func testCursorAppearancePreferencesPersistClampAndReset() throws {
+        let suiteName = "CloudyCursorAppearance-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        defaults.set(2.0, forKey: "cloudy.cursorOpacity")
+        defaults.set(3.0, forKey: "cloudy.reticleScale")
+        defaults.set("rose", forKey: "cloudy.cursorAccent")
+
+        let settings = CloudySettings(defaults: defaults)
+        XCTAssertEqual(settings.cursorAccent, .rose)
+        XCTAssertEqual(settings.cursorOpacity, 1)
+        XCTAssertEqual(settings.reticleScale, 1.75)
+        XCTAssertTrue(settings.showAimReticle)
+
+        settings.cursorAccent = .lime
+        settings.cursorOpacity = 0.7
+        settings.reticleScale = 1.25
+        settings.showAimReticle = false
+
+        let reloaded = CloudySettings(defaults: defaults)
+        XCTAssertEqual(reloaded.cursorAccent, .lime)
+        XCTAssertEqual(reloaded.cursorOpacity, 0.7, accuracy: 0.001)
+        XCTAssertEqual(reloaded.reticleScale, 1.25, accuracy: 0.001)
+        XCTAssertFalse(reloaded.showAimReticle)
+
+        reloaded.resetPreferences()
+        XCTAssertEqual(reloaded.cursorAccent, .cyan)
+        XCTAssertEqual(reloaded.cursorOpacity, 1)
+        XCTAssertEqual(reloaded.reticleScale, 1)
+        XCTAssertTrue(reloaded.showAimReticle)
+    }
+
+    @MainActor
     func testResetKeepsSavedBookmarks() throws {
         let suiteName = "CloudySettingsTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
