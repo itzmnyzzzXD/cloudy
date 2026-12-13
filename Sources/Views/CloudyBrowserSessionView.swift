@@ -87,21 +87,67 @@ struct CloudyBrowserSessionView: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
             } else {
                 VStack {
-                    HStack {
-                        Spacer()
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                controlsVisible = true
+                    HStack(spacing: 8) {
+                        if session.gameModeRequested {
+                            HStack(spacing: 7) {
+                                Circle()
+                                    .fill(session.isLocked ? Color.green : settings.theme.accent)
+                                    .frame(width: 7, height: 7)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(session.isLocked ? "POINTER LOCKED" : "GAMING MODE")
+                                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                                        .tracking(0.8)
+                                    Text(session.isLocked ? "Relative mouse input active" : "Waiting for iPadOS pointer lock")
+                                        .font(.system(size: 8, weight: .medium))
+                                        .foregroundStyle(.white.opacity(0.58))
+                                }
                             }
-                        } label: {
-                            Image(systemName: "slider.horizontal.3")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 42, height: 42)
-                                .background(.ultraThinMaterial, in: Circle())
-                                .overlay(Circle().stroke(.white.opacity(0.14), lineWidth: 1))
+                            .padding(.horizontal, 11)
+                            .frame(height: 38)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .overlay(Capsule().stroke(.white.opacity(0.13), lineWidth: 1))
+
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    controlsVisible = true
+                                }
+                            } label: {
+                                Image(systemName: "slider.horizontal.3")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 38, height: 38)
+                                    .background(.ultraThinMaterial, in: Circle())
+                                    .overlay(Circle().stroke(.white.opacity(0.14), lineWidth: 1))
+                            }
+                            .accessibilityLabel("Show session controls")
+
+                            Button {
+                                session.toggleGameMode()
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 38, height: 38)
+                                    .background(.ultraThinMaterial, in: Circle())
+                                    .overlay(Circle().stroke(.white.opacity(0.14), lineWidth: 1))
+                            }
+                            .accessibilityLabel("Exit Gaming Mode")
+                        } else {
+                            Spacer()
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    controlsVisible = true
+                                }
+                            } label: {
+                                Image(systemName: "slider.horizontal.3")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 42, height: 42)
+                                    .background(.ultraThinMaterial, in: Circle())
+                                    .overlay(Circle().stroke(.white.opacity(0.14), lineWidth: 1))
+                            }
+                            .accessibilityLabel("Show session controls")
                         }
-                        .accessibilityLabel("Show session controls")
                     }
                     Spacer()
                 }
@@ -112,8 +158,13 @@ struct CloudyBrowserSessionView: View {
         .statusBarHidden(true)
         .preferredColorScheme(.dark)
         .onAppear {
-            controlsVisible = settings.showSessionControls
+            controlsVisible = settings.autoEnterGamingMode ? false : settings.showSessionControls
             UIApplication.shared.isIdleTimerDisabled = settings.keepScreenAwake
+        }
+        .onChange(of: session.gameModeRequested) { _, isActive in
+            withAnimation(.easeInOut(duration: 0.2)) {
+                controlsVisible = !isActive
+            }
         }
         .onDisappear {
             session.controller?.tearDown()
@@ -200,8 +251,8 @@ struct CloudyBrowserSessionView: View {
                 session.toggleGameMode()
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: session.isLocked ? "lock.fill" : "lock.open")
-                    Text(session.isLocked ? "Locked" : (session.gameModeRequested ? "Requesting" : "Game"))
+                    Image(systemName: session.isLocked ? "lock.fill" : (session.gameModeRequested ? "gamecontroller.fill" : "lock.open"))
+                    Text(session.isLocked ? "Locked" : (session.gameModeRequested ? "Gaming" : "Game"))
                 }
                 .font(.system(size: 10, weight: .bold, design: .rounded))
                 .padding(.horizontal, 11)
@@ -212,7 +263,7 @@ struct CloudyBrowserSessionView: View {
                 )
                 .overlay(Capsule().stroke(.white.opacity(0.12), lineWidth: 1))
             }
-            .accessibilityLabel(session.isLocked ? "Release pointer lock" : "Request pointer lock")
+            .accessibilityLabel(session.gameModeRequested ? "Exit Gaming Mode" : "Enter Gaming Mode")
 
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) {
