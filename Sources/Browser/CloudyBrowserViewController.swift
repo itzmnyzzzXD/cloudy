@@ -32,14 +32,34 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
     }
 
     override var keyCommands: [UIKeyCommand]? {
-        guard gameModeRequested else { return nil }
-        return [
-            UIKeyCommand(
-                input: UIKeyCommand.inputEscape,
-                modifierFlags: [],
-                action: #selector(releasePointerLock)
-            )
+        var commands = [
+            UIKeyCommand(input: "r", modifierFlags: .command, action: #selector(reloadFromKeyboard)),
+            UIKeyCommand(input: "[", modifierFlags: .command, action: #selector(goBackFromKeyboard)),
+            UIKeyCommand(input: "]", modifierFlags: .command, action: #selector(goForwardFromKeyboard))
         ]
+
+        if gameModeRequested {
+            commands.append(
+                UIKeyCommand(
+                    input: UIKeyCommand.inputEscape,
+                    modifierFlags: [],
+                    action: #selector(releasePointerLock)
+                )
+            )
+        }
+        return commands
+    }
+
+    @objc private func reloadFromKeyboard() {
+        reloadPage()
+    }
+
+    @objc private func goBackFromKeyboard() {
+        goBack()
+    }
+
+    @objc private func goForwardFromKeyboard() {
+        goForward()
     }
 
     @objc private func releasePointerLock() {
@@ -574,5 +594,18 @@ private final class CloudyPointerStyleProvider: NSObject, UIPointerInteractionDe
         path.apply(CGAffineTransform(scaleX: scale, y: scale))
         let shape = UIPointerShape.path(path)
         return UIPointerStyle(shape: shape, constrainedAxes: [])
+    }
+}
+
+
+@MainActor
+enum CloudyWebsiteDataCleaner {
+    static func clear(completion: @escaping () -> Void) {
+        let store = WKWebsiteDataStore.default()
+        store.removeData(
+            ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
+            modifiedSince: Date.distantPast,
+            completionHandler: completion
+        )
     }
 }
