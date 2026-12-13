@@ -292,9 +292,9 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
     /// only while iPadOS has granted this full-screen scene pointer lock.
     private func configureRawMouseInput() {
         let names: [Notification.Name] = [
-            GCMouse.GCMouseDidConnect,
-            GCMouse.GCMouseDidDisconnect,
-            GCMouse.GCMouseDidBecomeCurrent
+            Notification.Name.GCMouseDidConnect,
+            Notification.Name.GCMouseDidDisconnect,
+            Notification.Name.GCMouseDidBecomeCurrent
         ]
 
         for name in names {
