@@ -98,6 +98,44 @@ struct CloudySettingsView: View {
                         }
                         Slider(value: $settings.cursorSize, in: 16...40, step: 1)
                     }
+
+                    Picker("Cursor accent", selection: $settings.cursorAccent) {
+                        ForEach(CloudyCursorAccent.allCases) { accent in
+                            HStack(spacing: 8) {
+                                Circle()
+                                    .fill(accent.color)
+                                    .frame(width: 11, height: 11)
+                                Text(accent.title)
+                            }
+                            .tag(accent)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Cursor opacity")
+                            Spacer()
+                            Text("\(Int(settings.cursorOpacity * 100))%")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        Slider(value: $settings.cursorOpacity, in: 0.35...1, step: 0.05)
+                    }
+
+                    Toggle("Show aim reticle when locked", isOn: $settings.showAimReticle)
+
+                    if settings.showAimReticle {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Reticle size")
+                                Spacer()
+                                Text("\(Int(settings.reticleScale * 100))%")
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
+                            Slider(value: $settings.reticleScale, in: 0.65...1.75, step: 0.05)
+                        }
+                    }
                 }
 
                 Section("Mouse and trackpad") {
