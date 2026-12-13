@@ -3,7 +3,11 @@ import SwiftUI
 struct CloudySettingsView: View {
     @EnvironmentObject private var settings: CloudySettings
     @State private var showingDiagnostics = false
+    @State private var showingNetworkDiagnostics = false
+    @State private var showingGuide = false
     @State private var showingResetConfirmation = false
+    @State private var showingClearDataConfirmation = false
+    @State private var showingClearDataComplete = false
 
     var body: some View {
         NavigationStack {
@@ -42,23 +46,31 @@ struct CloudySettingsView: View {
                 Section("Mouse and trackpad") {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("Relative sensitivity")
+                            Text("Sensitivity")
                             Spacer()
                             Text(String(format: "%.2fx", settings.mouseSensitivity))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
                         Slider(value: $settings.mouseSensitivity, in: 0.25...2.5, step: 0.05)
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("Low")
+                            Text("Pointer acceleration")
                             Spacer()
-                            Text("High")
+                            Text("\(Int(settings.pointerAcceleration * 100))%")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
                         }
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        Slider(value: $settings.pointerAcceleration, in: 0...1, step: 0.05)
+                        Text("Controls how much large pointer movement samples are boosted by the Rust input core.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
 
                     Toggle("Invert scroll direction", isOn: $settings.invertScroll)
+
                     Button {
                         showingDiagnostics = true
                     } label: {
@@ -66,13 +78,27 @@ struct CloudySettingsView: View {
                     }
                 }
 
-                Section("Session") {
+                Section("Gaming session") {
                     Toggle("Request desktop website", isOn: $settings.useDesktopSite)
                     Toggle("Keep iPad awake during sessions", isOn: $settings.keepScreenAwake)
                     Toggle("Show session controls by default", isOn: $settings.showSessionControls)
-                    Text("Desktop mode is a browser preference, not a compatibility bypass. Some services may work better in their default mobile mode.")
+                    Text("Desktop mode changes WebKit's preferred content mode. It does not bypass website or NVIDIA input restrictions.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                }
+
+                Section("Connection and help") {
+                    Button {
+                        showingGuide = true
+                    } label: {
+                        Label("GeForce NOW setup guide", systemImage: "book.closed")
+                    }
+
+                    Button {
+                        showingNetworkDiagnostics = true
+                    } label: {
+                        Label("Network diagnostics", systemImage: "network")
+                    }
                 }
 
                 Section("Library") {
@@ -83,6 +109,18 @@ struct CloudySettingsView: View {
                         Label("Saved launches", systemImage: "bookmark")
                     }
                     LabeledContent("Saved pages", value: "\(settings.bookmarks.count)")
+                }
+
+                Section("Privacy") {
+                    Button(role: .destructive) {
+                        showingClearDataConfirmation = true
+                    } label: {
+                        Label("Clear website data", systemImage: "trash")
+                    }
+
+                    Text("This removes browser cookies, cache and website storage. It signs you out of sites such as GeForce NOW.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
 
                 Section("Compatibility") {
@@ -96,8 +134,10 @@ struct CloudySettingsView: View {
                 }
 
                 Section("About") {
-                    LabeledContent("Version", value: "0.2.0")
+                    LabeledContent("Version", value: "0.3.0")
                     LabeledContent("Minimum system", value: "iPadOS 17.0")
+                    LabeledContent("Input core", value: "Rust · ABI 1")
+                    LabeledContent("UI and browser", value: "SwiftUI · UIKit · WebKit")
                     LabeledContent("App cost", value: "Free")
                     Link(destination: URL(string: "https://github.com/itzmnyzzzXD/cloudy")!) {
                         Label("Cloudy on GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
@@ -126,8 +166,39 @@ struct CloudySettingsView: View {
             } message: {
                 Text("Your saved launch bookmarks will not be deleted.")
             }
+            .confirmationDialog(
+                "Clear website data?",
+                isPresented: $showingClearDataConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Clear website data", role: .destructive) {
+                    CloudyWebsiteDataCleaner.clear {
+                        showingClearDataComplete = true
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This removes cookies and site storage and signs you out of websites.")
+            }
+            .alert("Website data cleared", isPresented: $showingClearDataComplete) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Websites will ask you to sign in again.")
+            }
             .sheet(isPresented: $showingDiagnostics) {
                 CloudyInputDiagnosticsView()
+                    .environmentObject(settings)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+            }
+            .sheet(isPresented: $showingNetworkDiagnostics) {
+                CloudyNetworkDiagnosticsView()
+                    .environmentObject(settings)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+            }
+            .sheet(isPresented: $showingGuide) {
+                CloudyGuideView()
                     .environmentObject(settings)
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
