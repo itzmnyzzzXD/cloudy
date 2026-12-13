@@ -57,6 +57,34 @@ final class CloudySettingsTests: XCTestCase {
     }
 
     @MainActor
+    func testPointerAccelerationPersistsAndResets() throws {
+        let suiteName = "CloudySettingsTests-\\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let settings = CloudySettings(defaults: defaults)
+        settings.pointerAcceleration = 0.8
+
+        let reloaded = CloudySettings(defaults: defaults)
+        XCTAssertEqual(reloaded.pointerAcceleration, 0.8, accuracy: 0.001)
+
+        reloaded.resetPreferences()
+        XCTAssertEqual(reloaded.pointerAcceleration, 0.25, accuracy: 0.001)
+    }
+
+    func testRustInputCoreABIAndPointerTransform() {
+        XCTAssertEqual(cloudy_core_abi_version(), 1)
+
+        let result = cloudy_transform_delta(10, -4, 2, 0)
+        XCTAssertEqual(result.dx, 20, accuracy: 0.001)
+        XCTAssertEqual(result.dy, -8, accuracy: 0.001)
+
+        let bounded = cloudy_transform_delta(100_000, 0, 2.5, 1)
+        XCTAssertLessThanOrEqual(bounded.dx, 500)
+        XCTAssertGreaterThanOrEqual(bounded.dx, -500)
+    }
+
+    @MainActor
     func testResetKeepsSavedBookmarks() throws {
         let suiteName = "CloudySettingsTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
