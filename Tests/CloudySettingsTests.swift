@@ -78,8 +78,9 @@ final class CloudySettingsTests: XCTestCase {
         XCTAssertTrue(reloaded.autoEnterGamingMode)
     }
 
+    @MainActor
     func testPointerAccelerationPersistsAndResets() throws {
-        let suiteName = "CloudySettingsTests-\\(UUID().uuidString)"
+        let suiteName = "CloudySettingsTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
