@@ -124,6 +124,10 @@ final class CloudySettings: ObservableObject {
         didSet { defaults.set(mouseSensitivity, forKey: Keys.mouseSensitivity) }
     }
 
+    @Published var pointerAcceleration: Double {
+        didSet { defaults.set(pointerAcceleration, forKey: Keys.pointerAcceleration) }
+    }
+
     @Published var invertScroll: Bool {
         didSet { defaults.set(invertScroll, forKey: Keys.invertScroll) }
     }
@@ -149,6 +153,7 @@ final class CloudySettings: ObservableObject {
         static let cursorStyle = "cloudy.cursorStyle"
         static let cursorSize = "cloudy.cursorSize"
         static let mouseSensitivity = "cloudy.mouseSensitivity"
+        static let pointerAcceleration = "cloudy.pointerAcceleration"
         static let invertScroll = "cloudy.invertScroll"
         static let useDesktopSite = "cloudy.useDesktopSite"
         static let keepScreenAwake = "cloudy.keepScreenAwake"
@@ -167,6 +172,7 @@ final class CloudySettings: ObservableObject {
 
         cursorSize = min(max(defaults.object(forKey: Keys.cursorSize) as? Double ?? 28, 16), 40)
         mouseSensitivity = min(max(defaults.object(forKey: Keys.mouseSensitivity) as? Double ?? 1, 0.25), 2.5)
+        pointerAcceleration = min(max(defaults.object(forKey: Keys.pointerAcceleration) as? Double ?? 0.25, 0), 1)
         invertScroll = defaults.bool(forKey: Keys.invertScroll)
         useDesktopSite = defaults.object(forKey: Keys.useDesktopSite) as? Bool ?? true
         keepScreenAwake = defaults.object(forKey: Keys.keepScreenAwake) as? Bool ?? true
@@ -212,6 +218,7 @@ final class CloudySettings: ObservableObject {
         cursorStyle = .windows11
         cursorSize = 28
         mouseSensitivity = 1
+        pointerAcceleration = 0.25
         invertScroll = false
         useDesktopSite = true
         keepScreenAwake = true
