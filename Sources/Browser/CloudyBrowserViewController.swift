@@ -31,8 +31,19 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         gameModeRequested
     }
 
-    override var canBecomeFirstResponder: Bool {
-        true
+    override var keyCommands: [UIKeyCommand]? {
+        guard gameModeRequested else { return nil }
+        return [
+            UIKeyCommand(
+                input: UIKeyCommand.inputEscape,
+                modifierFlags: [],
+                action: #selector(releasePointerLock)
+            )
+        ]
+    }
+
+    @objc private func releasePointerLock() {
+        setGameMode(false)
     }
 
     override func viewDidLoad() {
@@ -56,7 +67,7 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        becomeFirstResponder()
+        browser.becomeFirstResponder()
         setNeedsUpdateOfPrefersPointerLocked()
         refreshPointerLockState()
     }
