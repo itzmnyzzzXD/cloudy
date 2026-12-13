@@ -20,21 +20,19 @@ targets:
     platform: iOS
     sources:
       - path: Sources
-    info:
-      properties:
-        CFBundleDisplayName: Cloudy
-        UIApplicationSupportsIndirectInputEvents: true
-        UIRequiresFullScreen: true
-        UIUserInterfaceStyle: Dark
-        LSApplicationCategoryType: public.app-category.games
-        "UISupportedInterfaceOrientations~ipad":
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.itzmnyzzz.cloudy
         PRODUCT_NAME: Cloudy
+        INFOPLIST_KEY_CFBundleDisplayName: Cloudy
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.games
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         ENABLE_TESTABILITY: YES
   CloudyTests:
     type: bundle.unit-test
