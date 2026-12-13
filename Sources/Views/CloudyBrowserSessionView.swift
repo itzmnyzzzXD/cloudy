@@ -24,6 +24,10 @@ final class CloudyBrowserSessionModel: ObservableObject {
         controller?.setGameMode(!gameModeRequested)
     }
 
+    func requestPointerLock() {
+        controller?.requestPointerLock()
+    }
+
     func goBack() {
         controller?.goBack()
     }
@@ -97,7 +101,7 @@ struct CloudyBrowserSessionView: View {
                                     Text(session.isLocked ? "POINTER LOCKED" : "GAMING MODE")
                                         .font(.system(size: 9, weight: .bold, design: .rounded))
                                         .tracking(0.8)
-                                    Text(session.isLocked ? "Relative mouse input active" : "Waiting for iPadOS pointer lock")
+                                    Text(session.isLocked ? "System pointer lock active" : "Pointer lock not granted yet")
                                         .font(.system(size: 8, weight: .medium))
                                         .foregroundStyle(.white.opacity(0.58))
                                 }
@@ -106,6 +110,20 @@ struct CloudyBrowserSessionView: View {
                             .frame(height: 38)
                             .background(.ultraThinMaterial, in: Capsule())
                             .overlay(Capsule().stroke(.white.opacity(0.13), lineWidth: 1))
+
+                            if !session.isLocked {
+                                Button {
+                                    session.requestPointerLock()
+                                } label: {
+                                    Image(systemName: "lock.open.fill")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 38, height: 38)
+                                        .background(.ultraThinMaterial, in: Circle())
+                                        .overlay(Circle().stroke(.white.opacity(0.14), lineWidth: 1))
+                                }
+                                .accessibilityLabel("Request pointer lock again")
+                            }
 
                             Button {
                                 withAnimation(.easeInOut(duration: 0.2)) {
