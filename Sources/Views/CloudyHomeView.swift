@@ -301,6 +301,11 @@ struct CloudyHomeView: View {
                 title: "Keyboard",
                 subtitle: "WebKit input"
             )
+            statusCard(
+                icon: "cpu",
+                title: "Rust input core",
+                subtitle: "Motion transforms"
+            )
         }
     }
 
