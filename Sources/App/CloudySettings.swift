@@ -82,6 +82,29 @@ enum CloudyCursorStyle: String, CaseIterable, Identifiable {
     }
 }
 
+enum CloudyCursorRenderingMode: String, CaseIterable, Identifiable {
+    case cloudy
+    case robloxLike
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .cloudy: return "Cloudy Overlay"
+        case .robloxLike: return "Roblox-like"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .cloudy:
+            return "A sharper outlined cursor with a centered aim reticle while locked."
+        case .robloxLike:
+            return "A classic white arrow with a dark outline and the same native lock overlay."
+        }
+    }
+}
+
 struct CloudyBookmark: Codable, Identifiable, Equatable {
     var id: UUID
     var title: String
@@ -114,6 +137,14 @@ final class CloudySettings: ObservableObject {
 
     @Published var cursorStyle: CloudyCursorStyle {
         didSet { defaults.set(cursorStyle.rawValue, forKey: Keys.cursorStyle) }
+    }
+
+    @Published var cursorRenderingMode: CloudyCursorRenderingMode {
+        didSet { defaults.set(cursorRenderingMode.rawValue, forKey: Keys.cursorRenderingMode) }
+    }
+
+    @Published var autoEnterGamingMode: Bool {
+        didSet { defaults.set(autoEnterGamingMode, forKey: Keys.autoEnterGamingMode) }
     }
 
     @Published var cursorSize: Double {
@@ -151,6 +182,8 @@ final class CloudySettings: ObservableObject {
     private enum Keys {
         static let theme = "cloudy.theme"
         static let cursorStyle = "cloudy.cursorStyle"
+        static let cursorRenderingMode = "cloudy.cursorRenderingMode"
+        static let autoEnterGamingMode = "cloudy.autoEnterGamingMode"
         static let cursorSize = "cloudy.cursorSize"
         static let mouseSensitivity = "cloudy.mouseSensitivity"
         static let pointerAcceleration = "cloudy.pointerAcceleration"
@@ -169,6 +202,10 @@ final class CloudySettings: ObservableObject {
 
         let storedCursor = defaults.string(forKey: Keys.cursorStyle)
         cursorStyle = storedCursor.flatMap(CloudyCursorStyle.init(rawValue:)) ?? .windows11
+
+        let storedRenderingMode = defaults.string(forKey: Keys.cursorRenderingMode)
+        cursorRenderingMode = storedRenderingMode.flatMap(CloudyCursorRenderingMode.init(rawValue:)) ?? .cloudy
+        autoEnterGamingMode = defaults.object(forKey: Keys.autoEnterGamingMode) as? Bool ?? true
 
         cursorSize = min(max(defaults.object(forKey: Keys.cursorSize) as? Double ?? 28, 16), 40)
         mouseSensitivity = min(max(defaults.object(forKey: Keys.mouseSensitivity) as? Double ?? 1, 0.25), 2.5)
@@ -216,6 +253,8 @@ final class CloudySettings: ObservableObject {
     func resetPreferences() {
         theme = .arctic
         cursorStyle = .windows11
+        cursorRenderingMode = .cloudy
+        autoEnterGamingMode = true
         cursorSize = 28
         mouseSensitivity = 1
         pointerAcceleration = 0.25
