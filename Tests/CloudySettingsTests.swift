@@ -57,6 +57,28 @@ final class CloudySettingsTests: XCTestCase {
     }
 
     @MainActor
+    @MainActor
+    func testGamingCursorAndAutomaticModePreferencesPersistAndReset() throws {
+        let suiteName = "CloudyGamingPreferences-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let settings = CloudySettings(defaults: defaults)
+        XCTAssertEqual(settings.cursorRenderingMode, .cloudy)
+        XCTAssertTrue(settings.autoEnterGamingMode)
+
+        settings.cursorRenderingMode = .robloxLike
+        settings.autoEnterGamingMode = false
+
+        let reloaded = CloudySettings(defaults: defaults)
+        XCTAssertEqual(reloaded.cursorRenderingMode, .robloxLike)
+        XCTAssertFalse(reloaded.autoEnterGamingMode)
+
+        reloaded.resetPreferences()
+        XCTAssertEqual(reloaded.cursorRenderingMode, .cloudy)
+        XCTAssertTrue(reloaded.autoEnterGamingMode)
+    }
+
     func testPointerAccelerationPersistsAndResets() throws {
         let suiteName = "CloudySettingsTests-\\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
