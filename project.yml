@@ -31,13 +31,13 @@ targets:
         PRODUCT_NAME: Cloudy
         INFOPLIST_KEY_CFBundleDisplayName: Cloudy
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
-        INFOPLIST_KEY_UIRequiresFullScreen: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.games
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationPortraitUpsideDown
         SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridge/CloudyCore.h
         ENABLE_TESTABILITY: YES
         "OTHER_LDFLAGS[sdk=iphoneos*]": "$(inherited) -L$(SRCROOT)/rust-core/build/iphoneos -lcloudy_core"
