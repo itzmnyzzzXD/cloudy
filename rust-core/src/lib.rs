@@ -9,7 +9,11 @@ pub struct CloudyDelta {
 }
 
 fn finite_or_zero(value: f64) -> f64 {
-    if value.is_finite() { value } else { 0.0 }
+    if value.is_finite() {
+        value
+    } else {
+        0.0
+    }
 }
 
 /// Sanitizes and transforms relative mouse movement.
@@ -45,7 +49,11 @@ pub extern "C" fn cloudy_transform_delta(
 #[no_mangle]
 pub extern "C" fn cloudy_normalize_scroll(delta: f64, inverted: i32) -> f64 {
     let safe_delta = finite_or_zero(delta).clamp(-2_000.0, 2_000.0);
-    if inverted != 0 { -safe_delta } else { safe_delta }
+    if inverted != 0 {
+        -safe_delta
+    } else {
+        safe_delta
+    }
 }
 
 /// Exposes a small ABI version for diagnostics.
@@ -61,7 +69,13 @@ mod tests {
     #[test]
     fn sensitivity_is_applied() {
         let out = cloudy_transform_delta(10.0, -4.0, 2.0, 0.0);
-        assert_eq!(out, CloudyDelta { dx: 20.0, dy: -8.0 });
+        assert_eq!(
+            out,
+            CloudyDelta {
+                dx: 20.0,
+                dy: -8.0
+            }
+        );
     }
 
     #[test]
