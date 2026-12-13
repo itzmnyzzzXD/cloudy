@@ -8,6 +8,7 @@ struct CloudyHomeView: View {
     @State private var showingDiagnostics = false
     @State private var showingGuide = false
     @State private var showingNetworkDiagnostics = false
+    @State private var showingGeForceNowSetup = false
     @State private var selectedURL = URL(string: "https://play.geforcenow.com")!
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
@@ -149,11 +150,25 @@ struct CloudyHomeView: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $showingGeForceNowSetup) {
+            CloudyGeForceNowSetupView()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
         .fullScreenCover(isPresented: $showingBrowser) {
             CloudyBrowserSessionView(startURL: selectedURL)
                 .environmentObject(settings)
         }
         .tint(settings.theme.accent)
+    }
+
+    private func launch(_ url: URL) {
+        if url.host?.lowercased() == "play.geforcenow.com" {
+            showingGeForceNowSetup = true
+        } else {
+            selectedURL = url
+            showingBrowser = true
+        }
     }
 
     private var background: some View {
@@ -243,8 +258,7 @@ struct CloudyHomeView: View {
             }
 
             Button {
-                selectedURL = URL(string: "https://play.geforcenow.com")!
-                showingBrowser = true
+                launch(URL(string: "https://play.geforcenow.com")!)
             } label: {
                 HStack(spacing: 11) {
                     Image(systemName: "play.fill")
@@ -335,8 +349,7 @@ struct CloudyHomeView: View {
 
     private func quickLaunchCard(title: String, subtitle: String, icon: String, url: URL) -> some View {
         Button {
-            selectedURL = url
-            showingBrowser = true
+            launch(url)
         } label: {
             HStack(spacing: 11) {
                 Image(systemName: icon)
