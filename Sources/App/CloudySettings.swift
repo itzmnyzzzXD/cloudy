@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 enum CloudyTheme: String, CaseIterable, Identifiable {
     case arctic
@@ -105,6 +106,54 @@ enum CloudyCursorRenderingMode: String, CaseIterable, Identifiable {
     }
 }
 
+enum CloudyCursorAccent: String, CaseIterable, Identifiable {
+    case cyan
+    case blue
+    case violet
+    case lime
+    case amber
+    case rose
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .cyan: return "Cyan"
+        case .blue: return "Blue"
+        case .violet: return "Violet"
+        case .lime: return "Lime"
+        case .amber: return "Amber"
+        case .rose: return "Rose"
+        }
+    }
+
+    private var components: (red: Double, green: Double, blue: Double) {
+        switch self {
+        case .cyan: return (0.05, 0.86, 0.94)
+        case .blue: return (0.24, 0.52, 1.00)
+        case .violet: return (0.68, 0.43, 1.00)
+        case .lime: return (0.65, 0.92, 0.28)
+        case .amber: return (1.00, 0.65, 0.20)
+        case .rose: return (1.00, 0.34, 0.55)
+        }
+    }
+
+    var color: Color {
+        let value = components
+        return Color(red: value.red, green: value.green, blue: value.blue)
+    }
+
+    var uiColor: UIColor {
+        let value = components
+        return UIColor(
+            red: CGFloat(value.red),
+            green: CGFloat(value.green),
+            blue: CGFloat(value.blue),
+            alpha: 1
+        )
+    }
+}
+
 struct CloudyBookmark: Codable, Identifiable, Equatable {
     var id: UUID
     var title: String
@@ -141,6 +190,22 @@ final class CloudySettings: ObservableObject {
 
     @Published var cursorRenderingMode: CloudyCursorRenderingMode {
         didSet { defaults.set(cursorRenderingMode.rawValue, forKey: Keys.cursorRenderingMode) }
+    }
+
+    @Published var cursorAccent: CloudyCursorAccent {
+        didSet { defaults.set(cursorAccent.rawValue, forKey: Keys.cursorAccent) }
+    }
+
+    @Published var cursorOpacity: Double {
+        didSet { defaults.set(cursorOpacity, forKey: Keys.cursorOpacity) }
+    }
+
+    @Published var reticleScale: Double {
+        didSet { defaults.set(reticleScale, forKey: Keys.reticleScale) }
+    }
+
+    @Published var showAimReticle: Bool {
+        didSet { defaults.set(showAimReticle, forKey: Keys.showAimReticle) }
     }
 
     @Published var autoEnterGamingMode: Bool {
@@ -183,6 +248,10 @@ final class CloudySettings: ObservableObject {
         static let theme = "cloudy.theme"
         static let cursorStyle = "cloudy.cursorStyle"
         static let cursorRenderingMode = "cloudy.cursorRenderingMode"
+        static let cursorAccent = "cloudy.cursorAccent"
+        static let cursorOpacity = "cloudy.cursorOpacity"
+        static let reticleScale = "cloudy.reticleScale"
+        static let showAimReticle = "cloudy.showAimReticle"
         static let autoEnterGamingMode = "cloudy.autoEnterGamingMode"
         static let cursorSize = "cloudy.cursorSize"
         static let mouseSensitivity = "cloudy.mouseSensitivity"
@@ -205,6 +274,13 @@ final class CloudySettings: ObservableObject {
 
         let storedRenderingMode = defaults.string(forKey: Keys.cursorRenderingMode)
         cursorRenderingMode = storedRenderingMode.flatMap(CloudyCursorRenderingMode.init(rawValue:)) ?? .cloudy
+
+        let storedAccent = defaults.string(forKey: Keys.cursorAccent)
+        cursorAccent = storedAccent.flatMap(CloudyCursorAccent.init(rawValue:)) ?? .cyan
+        cursorOpacity = min(max(defaults.object(forKey: Keys.cursorOpacity) as? Double ?? 1, 0.35), 1)
+        reticleScale = min(max(defaults.object(forKey: Keys.reticleScale) as? Double ?? 1, 0.65), 1.75)
+        showAimReticle = defaults.object(forKey: Keys.showAimReticle) as? Bool ?? true
+
         autoEnterGamingMode = defaults.object(forKey: Keys.autoEnterGamingMode) as? Bool ?? true
 
         cursorSize = min(max(defaults.object(forKey: Keys.cursorSize) as? Double ?? 28, 16), 40)
@@ -254,6 +330,10 @@ final class CloudySettings: ObservableObject {
         theme = .arctic
         cursorStyle = .windows11
         cursorRenderingMode = .cloudy
+        cursorAccent = .cyan
+        cursorOpacity = 1
+        reticleScale = 1
+        showAimReticle = true
         autoEnterGamingMode = true
         cursorSize = 28
         mouseSensitivity = 1
