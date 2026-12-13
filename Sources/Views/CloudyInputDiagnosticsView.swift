@@ -110,7 +110,7 @@ struct CloudyInputDiagnosticsView: View {
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.7))
                             Spacer()
-                            Text(connectedMouseCount == 0 ? "Not detected" : "(connectedMouseCount) connected")
+                            Text(connectedMouseCount == 0 ? "Not detected" : "\(connectedMouseCount) connected")
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(connectedMouseCount == 0 ? .white.opacity(0.42) : settings.theme.accent)
                         }
