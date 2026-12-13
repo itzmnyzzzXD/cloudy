@@ -12,6 +12,8 @@ settings:
     GENERATE_INFOPLIST_FILE: "YES"
     SUPPORTS_MACCATALYST: "NO"
     ENABLE_PREVIEWS: "YES"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   Cloudy:
     type: application
@@ -33,11 +35,28 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.itzmnyzzz.cloudy
         PRODUCT_NAME: Cloudy
+        ENABLE_TESTABILITY: YES
+  CloudyTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: Cloudy
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.itzmnyzzz.cloudy.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Cloudy.app/Cloudy"
+        BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
   Cloudy:
     build:
       targets:
         Cloudy: all
+    test:
+      targets:
+        - CloudyTests
     run:
       config: Debug
     archive:
