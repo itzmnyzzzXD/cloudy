@@ -4,75 +4,139 @@ struct CloudyHomeView: View {
     @EnvironmentObject private var settings: CloudySettings
     @State private var showingBrowser = false
     @State private var showingSettings = false
+    @State private var showingBookmarks = false
+    @State private var showingDiagnostics = false
+    @State private var selectedURL = URL(string: "https://play.geforcenow.com")!
+
+    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
     var body: some View {
         ZStack {
             background
 
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 26) {
                     header
                     heroCard
+                    inputStatus
 
-                    HStack(spacing: 14) {
-                        statusCard(
-                            icon: "cursorarrow.motionlines",
-                            title: "Native pointer lock",
-                            subtitle: "iPadOS public API"
-                        )
-                        statusCard(
-                            icon: "keyboard",
-                            title: "Keyboard ready",
-                            subtitle: "External input"
-                        )
+                    HStack {
+                        sectionHeading("QUICK LAUNCH", subtitle: "Your saved cloud-game pages")
+                        Spacer()
+                        Button("Manage") { showingBookmarks = true }
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(settings.theme.accent)
                     }
 
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("BUILT FOR THE BIG SCREEN")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .tracking(1.8)
-                            .foregroundStyle(.white.opacity(0.5))
+                    LazyVGrid(columns: columns, spacing: 12) {
+                        quickLaunchCard(
+                            title: "GeForce NOW",
+                            subtitle: "Official cloud gaming",
+                            icon: "bolt.fill",
+                            url: URL(string: "https://play.geforcenow.com")!
+                        )
 
-                        HStack(spacing: 12) {
-                            featureRow(icon: "computermouse", title: "Mouse control", detail: "Sensitivity and custom pointer")
-                            featureRow(icon: "arrow.up.left.and.arrow.down.right", title: "Game mode", detail: "Immersive full-screen session")
+                        ForEach(settings.bookmarks) { bookmark in
+                            if let url = bookmark.url {
+                                quickLaunchCard(
+                                    title: bookmark.title,
+                                    subtitle: url.host ?? "Saved page",
+                                    icon: "bookmark.fill",
+                                    url: url
+                                )
+                                .contextMenu {
+                                    Button(role: .destructive) {
+                                        settings.removeBookmark(bookmark)
+                                    } label: {
+                                        Label("Remove bookmark", systemImage: "trash")
+                                    }
+                                }
+                            }
                         }
                     }
 
+                    HStack {
+                        sectionHeading("INPUT LAB", subtitle: "Check what iPadOS is actually delivering")
+                        Spacer()
+                    }
+
+                    Button {
+                        showingDiagnostics = true
+                    } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "computermouse")
+                                .font(.system(size: 21, weight: .medium))
+                                .foregroundStyle(settings.theme.accent)
+                                .frame(width: 48, height: 48)
+                                .background(settings.theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 15))
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Run input diagnostics")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                Text("Pointer movement, lock eligibility and event checks")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.white.opacity(0.5))
+                                    .multilineTextAlignment(.leading)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(.white.opacity(0.4))
+                        }
+                        .padding(16)
+                        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.08), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+
                     footer
                 }
-                .padding(.horizontal, 28)
-                .padding(.top, 26)
-                .padding(.bottom, 32)
-                .frame(maxWidth: 1050)
+                .padding(.horizontal, 26)
+                .padding(.top, 24)
+                .padding(.bottom, 34)
+                .frame(maxWidth: 1100)
                 .frame(maxWidth: .infinity)
             }
         }
         .sheet(isPresented: $showingSettings) {
             CloudySettingsView()
                 .environmentObject(settings)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showingBookmarks) {
+            CloudyBookmarkLibraryView()
+                .environmentObject(settings)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $showingDiagnostics) {
+            CloudyInputDiagnosticsView()
+                .environmentObject(settings)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
         .fullScreenCover(isPresented: $showingBrowser) {
-            CloudyBrowserSessionView()
+            CloudyBrowserSessionView(startURL: selectedURL)
                 .environmentObject(settings)
         }
+        .tint(settings.theme.accent)
     }
 
     private var background: some View {
         ZStack {
             Color(red: 0.025, green: 0.035, blue: 0.06)
             Circle()
-                .fill(Color(red: 0.12, green: 0.28, blue: 0.48).opacity(0.42))
-                .frame(width: 460, height: 460)
-                .blur(radius: 120)
-                .offset(x: 250, y: -260)
+                .fill(settings.theme.glow.opacity(0.38))
+                .frame(width: 500, height: 500)
+                .blur(radius: 125)
+                .offset(x: 270, y: -270)
             Circle()
-                .fill(Color(red: 0.18, green: 0.22, blue: 0.42).opacity(0.2))
-                .frame(width: 360, height: 360)
-                .blur(radius: 110)
-                .offset(x: -260, y: 300)
+                .fill(settings.theme.accent.opacity(0.10))
+                .frame(width: 380, height: 380)
+                .blur(radius: 115)
+                .offset(x: -280, y: 340)
         }
         .ignoresSafeArea()
     }
@@ -80,21 +144,21 @@ struct CloudyHomeView: View {
     private var header: some View {
         HStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(.white.opacity(0.1))
-                    .frame(width: 44, height: 44)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(settings.theme.accent.opacity(0.14))
+                    .frame(width: 46, height: 46)
                 Image(systemName: "cloud.fill")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(settings.theme.accent)
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("cloudy")
-                    .font(.system(size: 23, weight: .bold, design: .rounded))
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
-                Text("CLOUD GAMING FOR IPAD")
+                Text("CLOUD GAMING WORKSPACE")
                     .font(.system(size: 9, weight: .bold, design: .rounded))
-                    .tracking(1.8)
+                    .tracking(1.7)
                     .foregroundStyle(.white.opacity(0.42))
             }
 
@@ -107,7 +171,7 @@ struct CloudyHomeView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
-                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+                    .background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.1), lineWidth: 1))
             }
             .buttonStyle(.plain)
@@ -126,27 +190,28 @@ struct CloudyHomeView: View {
                 Text("FREE APP")
                     .font(.system(size: 9, weight: .heavy, design: .rounded))
                     .tracking(1.1)
-                    .foregroundStyle(Color(red: 0.65, green: 0.87, blue: 0.76))
+                    .foregroundStyle(settings.theme.accent)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .background(Color.green.opacity(0.12), in: Capsule())
+                    .background(settings.theme.accent.opacity(0.13), in: Capsule())
             }
 
             VStack(alignment: .leading, spacing: 9) {
-                Text("Your games.\nYour controls.")
+                Text("Cloud gaming,\nwith your setup.")
                     .font(.system(size: 42, weight: .bold, design: .rounded))
-                    .tracking(-1.4)
+                    .tracking(-1.5)
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text("A dedicated iPad browser for cloud gaming, with native pointer locking and keyboard-first controls.")
-                    .font(.system(size: 15, weight: .regular))
+                Text("A focused iPad gaming browser with native pointer controls, customizable appearance and a saved-launch library.")
+                    .font(.system(size: 15))
                     .lineSpacing(4)
                     .foregroundStyle(.white.opacity(0.62))
-                    .frame(maxWidth: 550, alignment: .leading)
+                    .frame(maxWidth: 570, alignment: .leading)
             }
 
             Button {
+                selectedURL = URL(string: "https://play.geforcenow.com")!
                 showingBrowser = true
             } label: {
                 HStack(spacing: 11) {
@@ -163,7 +228,7 @@ struct CloudyHomeView: View {
                 .frame(height: 56)
                 .background(
                     LinearGradient(
-                        colors: [.white, Color(red: 0.78, green: 0.86, blue: 0.96)],
+                        colors: [settings.theme.accent, settings.theme.accent.opacity(0.76)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
@@ -174,76 +239,118 @@ struct CloudyHomeView: View {
         }
         .padding(25)
         .background {
-            RoundedRectangle(cornerRadius: 27, style: .continuous)
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color(red: 0.12, green: 0.19, blue: 0.29).opacity(0.95),
-                            Color(red: 0.055, green: 0.085, blue: 0.14).opacity(0.96)
+                            Color(red: 0.12, green: 0.19, blue: 0.29).opacity(0.96),
+                            Color(red: 0.055, green: 0.085, blue: 0.14).opacity(0.98)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
                 .overlay {
-                    RoundedRectangle(cornerRadius: 27, style: .continuous)
-                        .stroke(.white.opacity(0.13), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .stroke(settings.theme.accent.opacity(0.20), lineWidth: 1)
                 }
         }
     }
 
-    private func statusCard(icon: String, title: String, subtitle: String) -> some View {
+    private var inputStatus: some View {
         HStack(spacing: 12) {
+            statusCard(
+                icon: "cursorarrow.motionlines",
+                title: "Pointer lock",
+                subtitle: "System-controlled"
+            )
+            statusCard(
+                icon: "keyboard",
+                title: "Keyboard",
+                subtitle: "WebKit input"
+            )
+        }
+    }
+
+    private func statusCard(icon: String, title: String, subtitle: String) -> some View {
+        HStack(spacing: 11) {
             Image(systemName: icon)
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: 42, height: 42)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13))
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(settings.theme.accent)
+                .frame(width: 40, height: 40)
+                .background(settings.theme.accent.opacity(0.11), in: RoundedRectangle(cornerRadius: 12))
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
                 Text(subtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.47))
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.46))
             }
             Spacer(minLength: 0)
         }
-        .padding(15)
+        .padding(13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 19).stroke(.white.opacity(0.08), lineWidth: 1))
-    }
-
-    private func featureRow(icon: String, title: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Image(systemName: icon)
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(.white.opacity(0.88))
-            Text(title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-            Text(detail)
-                .font(.system(size: 11))
-                .lineLimit(2)
-                .foregroundStyle(.white.opacity(0.47))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
         .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.08), lineWidth: 1))
     }
 
+    private func quickLaunchCard(title: String, subtitle: String, icon: String, url: URL) -> some View {
+        Button {
+            selectedURL = url
+            showingBrowser = true
+        } label: {
+            HStack(spacing: 11) {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(settings.theme.accent)
+                    .frame(width: 38, height: 38)
+                    .background(settings.theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.42))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.38))
+            }
+            .padding(13)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 17).stroke(.white.opacity(0.08), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func sectionHeading(_ title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .tracking(1.6)
+                .foregroundStyle(.white.opacity(0.65))
+            Text(subtitle)
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.38))
+        }
+    }
+
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Independent project · No Cloudy subscription")
+        VStack(alignment: .leading, spacing: 7) {
+            Text("Cloudy is free and independent.")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.56))
-            Text("GeForce NOW access, availability and membership are controlled by NVIDIA. Mouse-and-keyboard gameplay depends on the game's compatibility with the browser input bridge.")
+                .foregroundStyle(.white.opacity(0.58))
+            Text("NVIDIA controls GeForce NOW availability and supported input. On iPad, NVIDIA documents mouse and keyboard for menus and text entry, with gamepad support required for gameplay.")
                 .font(.system(size: 10))
                 .lineSpacing(3)
-                .foregroundStyle(.white.opacity(0.36))
+                .foregroundStyle(.white.opacity(0.38))
         }
         .padding(.top, 2)
     }
