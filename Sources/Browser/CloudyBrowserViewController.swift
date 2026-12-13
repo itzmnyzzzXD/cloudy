@@ -10,6 +10,7 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
     private var gameModeRequested = false
     private var previousPointerLocation: CGPoint?
     private var lockObserver: NSObjectProtocol?
+    private var activeObserver: NSObjectProtocol?
     private var pointerStyler: CloudyPointerStyleProvider?
     private var cursorOverlay: CloudyCursorOverlayView?
 
@@ -83,6 +84,21 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
             }
         }
 
+        activeObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                if self.settings.autoEnterGamingMode || self.gameModeRequested {
+                    self.requestPointerLock()
+                } else {
+                    self.refreshPointerLockState()
+                }
+            }
+        }
+
         browser.load(URLRequest(url: startURL))
     }
 
@@ -106,6 +122,9 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
         if let lockObserver {
             NotificationCenter.default.removeObserver(lockObserver)
         }
+        if let activeObserver {
+            NotificationCenter.default.removeObserver(activeObserver)
+        }
     }
 
     func updateSettings() {
@@ -127,6 +146,9 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
 
     func setGameMode(_ enabled: Bool) {
         if gameModeRequested == enabled {
+            if enabled {
+                browser?.becomeFirstResponder()
+            }
             setNeedsUpdateOfPrefersPointerLocked()
             refreshPointerLockState()
             return
@@ -143,6 +165,19 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
 
         pointerStyler?.usesNativeOverlay = enabled
         updateCursorOverlay()
+        setNeedsUpdateOfPrefersPointerLocked()
+        refreshPointerLockState()
+    }
+
+    /// Reasserts the app's pointer-lock preference. iPadOS still decides
+    /// whether the scene is eligible and whether the lock is granted.
+    func requestPointerLock() {
+        guard gameModeRequested else {
+            setGameMode(true)
+            return
+        }
+
+        browser?.becomeFirstResponder()
         setNeedsUpdateOfPrefersPointerLocked()
         refreshPointerLockState()
     }
@@ -366,6 +401,9 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
             canGoForward: webView.canGoForward
         )
         updateSettings()
+        if settings.autoEnterGamingMode {
+            requestPointerLock()
+        }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
