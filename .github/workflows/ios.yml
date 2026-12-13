@@ -1,4 +1,4 @@
-name: iPadOS build
+name: iPadOS build and tests
 
 on:
   push:
@@ -7,23 +7,73 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: macos-15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app
+
       - name: Install XcodeGen
         run: brew install xcodegen
+
       - name: Generate Xcode project
         run: xcodegen generate
-      - name: Build iPad simulator target
+
+      - name: Build for iPad Simulator
         run: |
-          xcodebuild -project Cloudy.xcodeproj \
+          xcodebuild \
+            -project Cloudy.xcodeproj \
             -scheme Cloudy \
+            -configuration Debug \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Build for physical iPad architecture
+        run: |
+          xcodebuild \
+            -project Cloudy.xcodeproj \
+            -scheme Cloudy \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Find an iPad simulator
+        id: simulator
+        run: |
+          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPad/ { for (i = 2; i <= NF; i++) if (length($i) == 36 && $i ~ /-/) { print $i; exit } }')"
+          if [ -z "$DEVICE_ID" ]; then
+            echo "No available iPad simulator was found." >&2
+            exit 1
+          fi
+          echo "device_id=$DEVICE_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests on iPad simulator
+        run: |
+          xcodebuild \
+            -project Cloudy.xcodeproj \
+            -scheme Cloudy \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=\${{ steps.simulator.outputs.device_id }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudy-xcode-logs
+          path: |
+            ~/Library/Logs/DiagnosticReports
+            /tmp/CloudyBuild
+          if-no-files-found: ignore
