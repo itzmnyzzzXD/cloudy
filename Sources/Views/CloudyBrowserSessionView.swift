@@ -7,9 +7,14 @@ final class CloudyBrowserSessionModel: ObservableObject {
     @Published private(set) var pageTitle = "GeForce NOW"
     @Published private(set) var canGoBack = false
     @Published private(set) var canGoForward = false
-    @Published private(set) var currentURL = URL(string: "https://play.geforcenow.com")!
+    @Published private(set) var isLoading = false
+    @Published private(set) var currentURL: URL
 
     weak var controller: CloudyBrowserViewController?
+
+    init(startURL: URL) {
+        currentURL = startURL
+    }
 
     func attach(_ controller: CloudyBrowserViewController) {
         self.controller = controller
@@ -39,6 +44,10 @@ final class CloudyBrowserSessionModel: ObservableObject {
         isLocked = value
     }
 
+    func setLoading(_ value: Bool) {
+        isLoading = value
+    }
+
     func updatePage(title: String?, url: URL?, canGoBack: Bool, canGoForward: Bool) {
         if let title, !title.isEmpty {
             pageTitle = title
@@ -54,32 +63,79 @@ final class CloudyBrowserSessionModel: ObservableObject {
 struct CloudyBrowserSessionView: View {
     @EnvironmentObject private var settings: CloudySettings
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var session = CloudyBrowserSessionModel()
+    @StateObject private var session: CloudyBrowserSessionModel
+    @State private var controlsVisible = true
+    @State private var bookmarkMessage = ""
+    @State private var showingBookmarkAlert = false
+
+    init(startURL: URL) {
+        _session = StateObject(wrappedValue: CloudyBrowserSessionModel(startURL: startURL))
+    }
 
     var body: some View {
-        ZStack(alignment: .top) {
+        ZStack {
             Color.black.ignoresSafeArea()
 
             CloudyBrowserHost(settings: settings, session: session)
                 .ignoresSafeArea()
 
-            sessionBar
+            if controlsVisible {
+                VStack {
+                    sessionBar
+                    Spacer()
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+            } else {
+                VStack {
+                    HStack {
+                        Spacer()
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                controlsVisible = true
+                            }
+                        } label: {
+                            Image(systemName: "slider.horizontal.3")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 42, height: 42)
+                                .background(.ultraThinMaterial, in: Circle())
+                                .overlay(Circle().stroke(.white.opacity(0.14), lineWidth: 1))
+                        }
+                        .accessibilityLabel("Show session controls")
+                    }
+                    Spacer()
+                }
+                .padding(14)
+                .transition(.opacity)
+            }
         }
         .statusBarHidden(true)
         .preferredColorScheme(.dark)
+        .onAppear {
+            controlsVisible = settings.showSessionControls
+            settings.keepScreenAwake
+                ? (UIApplication.shared.isIdleTimerDisabled = true)
+                : (UIApplication.shared.isIdleTimerDisabled = false)
+        }
         .onDisappear {
-            session.controller?.setGameMode(false)
+            session.controller?.tearDown()
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+        .alert("Bookmark", isPresented: $showingBookmarkAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(bookmarkMessage)
         }
     }
 
     private var sessionBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Button {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .bold))
-                    .frame(width: 38, height: 38)
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 36, height: 36)
                     .background(.white.opacity(0.1), in: Circle())
             }
             .accessibilityLabel("Close browser")
@@ -88,65 +144,95 @@ struct CloudyBrowserSessionView: View {
                 session.goBack()
             } label: {
                 Image(systemName: "chevron.left")
-                    .frame(width: 34, height: 38)
+                    .frame(width: 30, height: 36)
             }
             .disabled(!session.canGoBack)
-            .opacity(session.canGoBack ? 1 : 0.35)
+            .opacity(session.canGoBack ? 1 : 0.3)
             .accessibilityLabel("Go back")
 
             Button {
                 session.goForward()
             } label: {
                 Image(systemName: "chevron.right")
-                    .frame(width: 34, height: 38)
+                    .frame(width: 30, height: 36)
             }
             .disabled(!session.canGoForward)
-            .opacity(session.canGoForward ? 1 : 0.35)
+            .opacity(session.canGoForward ? 1 : 0.3)
             .accessibilityLabel("Go forward")
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(session.pageTitle)
-                    .font(.system(size: 12, weight: .semibold))
-                    .lineLimit(1)
-                Text(session.currentURL.host ?? "play.geforcenow.com")
-                    .font(.system(size: 10))
+                HStack(spacing: 6) {
+                    Text(session.pageTitle)
+                        .font(.system(size: 11, weight: .semibold))
+                        .lineLimit(1)
+                    if session.isLoading {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .tint(settings.theme.accent)
+                    }
+                }
+                Text(session.currentURL.host ?? "Cloudy")
+                    .font(.system(size: 9))
                     .foregroundStyle(.white.opacity(0.48))
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Button {
+                let saved = settings.addBookmark(title: session.pageTitle, url: session.currentURL)
+                bookmarkMessage = saved ? "Saved to your launch library." : "This page is already saved or cannot be bookmarked."
+                showingBookmarkAlert = true
+            } label: {
+                Image(systemName: "bookmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: 32, height: 36)
+            }
+            .accessibilityLabel("Save current page")
+
+            Button {
                 session.reload()
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .frame(width: 36, height: 38)
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: 32, height: 36)
             }
             .accessibilityLabel("Reload page")
 
             Button {
                 session.toggleGameMode()
             } label: {
-                HStack(spacing: 7) {
+                HStack(spacing: 6) {
                     Image(systemName: session.isLocked ? "lock.fill" : "lock.open")
-                    Text(session.isLocked ? "Locked" : (session.gameModeRequested ? "Locking…" : "Game Mode"))
+                    Text(session.isLocked ? "Locked" : (session.gameModeRequested ? "Requesting" : "Game"))
                 }
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .padding(.horizontal, 13)
-                .frame(height: 38)
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .padding(.horizontal, 11)
+                .frame(height: 36)
                 .background(
-                    session.isLocked ? Color.green.opacity(0.2) : Color.white.opacity(0.1),
+                    session.isLocked ? Color.green.opacity(0.2) : settings.theme.accent.opacity(0.16),
                     in: Capsule()
                 )
                 .overlay(Capsule().stroke(.white.opacity(0.12), lineWidth: 1))
             }
-            .accessibilityLabel(session.isLocked ? "Release pointer lock" : "Request game mode pointer lock")
+            .accessibilityLabel(session.isLocked ? "Release pointer lock" : "Request pointer lock")
+
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    controlsVisible = false
+                }
+            } label: {
+                Image(systemName: "eye.slash")
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: 30, height: 36)
+            }
+            .accessibilityLabel("Hide controls")
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.12), lineWidth: 1))
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 9)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 17).stroke(.white.opacity(0.13), lineWidth: 1))
+        .padding(.horizontal, 12)
         .padding(.top, 8)
     }
 }
@@ -156,7 +242,11 @@ private struct CloudyBrowserHost: UIViewControllerRepresentable {
     let session: CloudyBrowserSessionModel
 
     func makeUIViewController(context: Context) -> CloudyBrowserViewController {
-        let controller = CloudyBrowserViewController(settings: settings, session: session)
+        let controller = CloudyBrowserViewController(
+            settings: settings,
+            session: session,
+            startURL: session.currentURL
+        )
         session.attach(controller)
         return controller
     }
