@@ -22,7 +22,7 @@ jobs:
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
 
-      - name: Test Rust input core
+      - name: Format and test Rust input core
         run: |
           cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
           cargo test --manifest-path rust-core/Cargo.toml --all-targets
