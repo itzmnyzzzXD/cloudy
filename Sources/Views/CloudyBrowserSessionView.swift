@@ -176,12 +176,12 @@ struct CloudyBrowserSessionView: View {
         .statusBarHidden(true)
         .preferredColorScheme(.dark)
         .onAppear {
-            controlsVisible = settings.autoEnterGamingMode ? false : settings.showSessionControls
+            controlsVisible = settings.showSessionControls
             UIApplication.shared.isIdleTimerDisabled = settings.keepScreenAwake
         }
         .onChange(of: session.gameModeRequested) { _, isActive in
             withAnimation(.easeInOut(duration: 0.2)) {
-                controlsVisible = !isActive
+                controlsVisible = isActive ? settings.showSessionControls : true
             }
         }
         .onDisappear {
