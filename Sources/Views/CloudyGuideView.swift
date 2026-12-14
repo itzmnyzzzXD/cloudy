@@ -19,7 +19,7 @@ struct CloudyGuideView: View {
                     guideSection(
                         number: "02",
                         title: "Open GeForce NOW",
-                        detail: "Launch the official NVIDIA website in Cloudy, then sign in to your NVIDIA account. Cloudy never asks for or stores your NVIDIA password separately.",
+                        detail: "Tap Try GeForce NOW in Cloudy. Cloudy requests the desktop webpage layout inside its WebKit browser. This is experimental and is not an officially supported iPad browser path. Cloudy never asks for or stores your NVIDIA password separately.",
                         icon: "globe"
                     )
 
