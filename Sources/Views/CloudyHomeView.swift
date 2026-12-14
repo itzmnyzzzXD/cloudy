@@ -8,7 +8,6 @@ struct CloudyHomeView: View {
     @State private var showingDiagnostics = false
     @State private var showingGuide = false
     @State private var showingNetworkDiagnostics = false
-    @State private var showingGeForceNowSetup = false
     @State private var showingFullScreenHelp = false
     @State private var selectedURL = URL(string: "https://play.geforcenow.com")!
 
@@ -36,7 +35,7 @@ struct CloudyHomeView: View {
                     LazyVGrid(columns: columns, spacing: 12) {
                         quickLaunchCard(
                             title: "GeForce NOW",
-                            subtitle: "One-time Safari Home Screen setup",
+                            subtitle: "Experimental desktop web mode",
                             icon: "bolt.fill",
                             url: URL(string: "https://play.geforcenow.com")!
                         )
@@ -152,11 +151,6 @@ struct CloudyHomeView: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
-        .sheet(isPresented: $showingGeForceNowSetup) {
-            CloudyGeForceNowSetupView()
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-        }
         .sheet(isPresented: $showingFullScreenHelp) {
             CloudyFullScreenHelpView()
                 .presentationDetents([.medium, .large])
@@ -204,12 +198,8 @@ struct CloudyHomeView: View {
     }
 
     private func launch(_ url: URL) {
-        if url.host?.lowercased() == "play.geforcenow.com" {
-            showingGeForceNowSetup = true
-        } else {
-            selectedURL = url
-            showingBrowser = true
-        }
+        selectedURL = url
+        showingBrowser = true
     }
 
     private var background: some View {
@@ -291,7 +281,7 @@ struct CloudyHomeView: View {
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text("A customizable iPad gaming browser. GeForce NOW requires a one-time Safari Home Screen setup before it can play on iPad.")
+                Text("A customizable iPad gaming browser. Try GeForce NOW's desktop web experience directly inside Cloudy as an experimental mode.")
                     .font(.system(size: 15))
                     .lineSpacing(4)
                     .foregroundStyle(.white.opacity(0.62))
@@ -304,7 +294,7 @@ struct CloudyHomeView: View {
                 HStack(spacing: 11) {
                     Image(systemName: "play.fill")
                         .font(.system(size: 13, weight: .bold))
-                    Text("Set up GeForce NOW in Safari")
+                    Text("Try GeForce NOW in Cloudy")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                     Spacer()
                     Image(systemName: "arrow.up.right")
