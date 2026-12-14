@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 struct CloudyHomeView: View {
     @EnvironmentObject private var settings: CloudySettings
@@ -19,11 +18,6 @@ struct CloudyHomeView: View {
         ZStack {
             background
 
-            CloudySceneFullScreenEnabler()
-                .frame(width: 0, height: 0)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 26) {
                     header
@@ -42,7 +36,7 @@ struct CloudyHomeView: View {
                     LazyVGrid(columns: columns, spacing: 12) {
                         quickLaunchCard(
                             title: "GeForce NOW",
-                            subtitle: "Official cloud gaming",
+                            subtitle: "One-time Safari Home Screen setup",
                             icon: "bolt.fill",
                             url: URL(string: "https://play.geforcenow.com")!
                         )
@@ -190,7 +184,7 @@ struct CloudyHomeView: View {
                     Text("Full-screen display")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text("iPadOS 27 controls this in Multitasking & Gestures")
+                    Text("Choose Full Screen Apps in iPad Settings")
                         .font(.system(size: 10))
                         .foregroundStyle(.white.opacity(0.48))
                         .multilineTextAlignment(.leading)
@@ -297,7 +291,7 @@ struct CloudyHomeView: View {
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text("A focused iPad gaming browser with native pointer controls, customizable appearance and a saved-launch library.")
+                Text("A customizable iPad gaming browser. GeForce NOW requires a one-time Safari Home Screen setup before it can play on iPad.")
                     .font(.system(size: 15))
                     .lineSpacing(4)
                     .foregroundStyle(.white.opacity(0.62))
@@ -310,7 +304,7 @@ struct CloudyHomeView: View {
                 HStack(spacing: 11) {
                     Image(systemName: "play.fill")
                         .font(.system(size: 13, weight: .bold))
-                    Text("Launch GeForce NOW")
+                    Text("Set up GeForce NOW in Safari")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                     Spacer()
                     Image(systemName: "arrow.up.right")
@@ -479,31 +473,5 @@ struct CloudyHomeView: View {
                 .foregroundStyle(.white.opacity(0.38))
         }
         .padding(.top, 2)
-    }
-}
-
-
-private struct CloudySceneFullScreenEnabler: UIViewRepresentable {
-    func makeUIView(context: Context) -> CloudySceneFullScreenView {
-        CloudySceneFullScreenView(frame: .zero)
-    }
-
-    func updateUIView(_ view: CloudySceneFullScreenView, context: Context) {
-        view.updateFullScreenAvailability()
-    }
-}
-
-private final class CloudySceneFullScreenView: UIView {
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        updateFullScreenAvailability()
-    }
-
-    func updateFullScreenAvailability() {
-        guard #available(iOS 26.0, *),
-              let restrictions = window?.windowScene?.sizeRestrictions else {
-            return
-        }
-        restrictions.allowsFullScreen = true
     }
 }
