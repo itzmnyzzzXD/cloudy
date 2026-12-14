@@ -2,7 +2,7 @@
 
 Cloudy is a free, open-source iPad cloud-gaming workspace. It opens NVIDIA's official GeForce NOW web client and adds a customizable native browser shell, saved launch links, native pointer controls, input diagnostics and connection guidance.
 
-## What's included in 0.3.0
+## What's included in 0.4.0
 
 ### App and browser
 - iPad-first SwiftUI dashboard and full-screen WKWebView session.
@@ -96,8 +96,8 @@ The repository contains a workflow that builds the app for the physical iPad arc
 1. Open the repository's Actions tab.
 2. Select Build unsigned iPad IPA artifact.
 3. Open the newest successful run.
-4. In Artifacts, download Cloudy-0.3.0-unsigned-IPA.
-5. Extract the artifact ZIP to obtain Cloudy-0.3.0-unsigned.ipa.
+4. In Artifacts, download Cloudy-0.4.0-unsigned-IPA.
+5. Extract the artifact ZIP to obtain Cloudy-0.4.0-unsigned.ipa.
 6. Sign the IPA with your own Apple signing setup before installing it on an iPad.
 
 An unsigned IPA is a package, not an install-ready signed app. iPadOS will not install/run it as-is. The workflow does not need Apple certificate or provisioning-profile secrets because it deliberately produces an unsigned app. The artifact is retained for 30 days.
