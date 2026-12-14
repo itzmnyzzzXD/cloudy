@@ -265,7 +265,7 @@ struct CloudyHomeView: View {
                     .tracking(1.2)
                     .foregroundStyle(.white.opacity(0.72))
                 Spacer()
-                Text("FREE APP")
+                Text("EXPERIMENTAL WEB MODE")
                     .font(.system(size: 9, weight: .heavy, design: .rounded))
                     .tracking(1.1)
                     .foregroundStyle(settings.theme.accent)
