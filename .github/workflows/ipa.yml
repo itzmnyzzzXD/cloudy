@@ -64,7 +64,7 @@ jobs:
 
           APP_PATH="$RUNNER_TEMP/CloudyDerivedData/Build/Products/Release-iphoneos/Cloudy.app"
           IPA_ROOT="$RUNNER_TEMP/CloudyUnsignedIPA"
-          IPA_PATH="$RUNNER_TEMP/Cloudy-0.3.0-unsigned.ipa"
+          IPA_PATH="$RUNNER_TEMP/Cloudy-0.4.0-unsigned.ipa"
 
           if [ ! -d "$APP_PATH" ]; then
             echo "::error::Cloudy.app was not produced at $APP_PATH"
@@ -111,7 +111,7 @@ jobs:
       - name: Upload unsigned IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Cloudy-0.3.0-unsigned-IPA
-          path: ${{ runner.temp }}/Cloudy-0.3.0-unsigned.ipa
+          name: Cloudy-0.4.0-unsigned-IPA
+          path: ${{ runner.temp }}/Cloudy-0.4.0-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
