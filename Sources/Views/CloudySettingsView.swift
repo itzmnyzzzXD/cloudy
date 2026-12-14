@@ -176,6 +176,9 @@ struct CloudySettingsView: View {
                 Section("Gaming session") {
                     Toggle("Auto-start Gaming Mode", isOn: $settings.autoEnterGamingMode)
                     Toggle("Request desktop website", isOn: $settings.useDesktopSite)
+                    Text("Cloudy requests a desktop webpage layout for GeForce NOW even when this setting is off. This experimental WebKit mode is not the same as Safari, and NVIDIA does not officially support it on iPad.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     Toggle("Keep iPad awake during sessions", isOn: $settings.keepScreenAwake)
                     Toggle("Show session controls by default", isOn: $settings.showSessionControls)
                     Text("When enabled, Cloudy opens browser sessions in immersive Gaming Mode and requests pointer lock again when the app returns to the foreground. The native lock is controlled by iPadOS and requires Cloudy to be full-screen and active.")
@@ -230,7 +233,7 @@ struct CloudySettingsView: View {
                 }
 
                 Section("About") {
-                    LabeledContent("Version", value: "0.3.0")
+                    LabeledContent("Version", value: "0.4.0")
                     LabeledContent("Minimum system", value: "iPadOS 17.0")
                     LabeledContent("Input core", value: "Rust · ABI 1")
                     LabeledContent("UI and browser", value: "SwiftUI · UIKit · WebKit")
