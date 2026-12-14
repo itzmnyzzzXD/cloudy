@@ -486,15 +486,8 @@ final class CloudyBrowserViewController: UIViewController, WKNavigationDelegate,
             return
         }
 
-        preferences.preferredContentMode = settings.useDesktopSite ? .desktop : .mobile
-
-        // NVIDIA's iPad player must be launched as a Safari Home Screen web app.
-        // Never render its unsupported setup page inside Cloudy's WKWebView.
-        if Self.isGeForceNowURL(url), navigationAction.targetFrame?.isMainFrame != false {
-            UIApplication.shared.open(url, options: [:], completionHandler: nil)
-            decisionHandler(.cancel, preferences)
-            return
-        }
+        let isGeForceNow = Self.isGeForceNowURL(url)
+        preferences.preferredContentMode = (settings.useDesktopSite || isGeForceNow) ? .desktop : .mobile
 
         if navigationAction.targetFrame == nil {
             webView.load(navigationAction.request)
