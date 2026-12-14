@@ -173,6 +173,8 @@ struct CloudyBrowserSessionView: View {
                 .transition(.opacity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea(.all)
         .statusBarHidden(true)
         .persistentSystemOverlays(session.gameModeRequested ? .hidden : .visible)
         .preferredColorScheme(.dark)
