@@ -1,15 +1,15 @@
 # Cloudy
 
-Cloudy is a free, open-source iPad cloud-gaming workspace. It opens NVIDIA's official GeForce NOW web client and adds a customizable native browser shell, saved launch links, native pointer controls, input diagnostics and connection guidance.
+Cloudy is a free, open-source iPad cloud-gaming workspace. It adds a customizable native browser shell, saved launch links, native pointer controls and diagnostics. Version 0.4.0 adds an experimental attempt to load GeForce NOW's desktop web client directly inside Cloudy's WKWebView.
 
 ## What's included in 0.4.0
 
 ### App and browser
 - iPad-first SwiftUI dashboard and full-screen WKWebView session.
-- GeForce NOW quick launch plus user-managed bookmarks.
+- GeForce NOW quick launch inside Cloudy's browser (experimental desktop-web mode) plus user-managed bookmarks.
 - Back, forward, reload, page title, loading state and save-current-page controls.
 - Hideable session HUD, Escape to release pointer lock, and keyboard shortcuts: Command-R reload, Command-[ back, Command-] forward.
-- Desktop/mobile webpage content-mode preference.
+- Desktop/mobile webpage content-mode preference; Cloudy always requests desktop content mode for GeForce NOW's main-frame pages.
 - Keep-awake setting for long sessions.
 - Clear website data control that removes site cookies/storage and signs the user out.
 
@@ -34,7 +34,7 @@ Cloudy is a free, open-source iPad cloud-gaming workspace. It opens NVIDIA's off
 
 ## Important GeForce NOW limitation on iPad
 
-Cloudy opens NVIDIA's official web client at https://play.geforcenow.com. It does not implement NVIDIA's private/native streaming protocol or reproduce CloudGear's custom video renderer.
+Cloudy loads https://play.geforcenow.com inside WKWebView and requests desktop content mode for GeForce NOW pages. Apple's WebKit desktop content mode requests a desktop-style rendering experience; it does not turn WKWebView into Safari or guarantee NVIDIA will accept the session. NVIDIA's published iPad instructions still require Safari and a Home Screen shortcut. Running GeForce NOW inside Cloudy is therefore an experimental compatibility test, not an officially supported iPad path. Cloudy does not implement NVIDIA's private/native streaming protocol or a custom video renderer.
 
 NVIDIA's published iOS/iPadOS support guidance says a physical keyboard or mouse can be used for navigation and text entry, but a compatible gamepad is required for gameplay on iPad. Only games that support full or partial gamepad input are playable on iPhone/iPad. This is a limitation imposed by NVIDIA's iPad service/browser support, not something Cloudy can remove.
 
@@ -116,9 +116,9 @@ Do not put private keys, certificate passwords or provisioning profiles in the p
 
 1. **Connect to a stable network.** NVIDIA recommends 5 GHz Wi-Fi or wired Ethernet where possible. Its published requirements list 15 Mbps for HD at up to 60 FPS and 25 Mbps for FHD at 60 FPS, and recommend less than 80 ms latency to an NVIDIA data center.
 2. **Connect a controller.** Open iPad Settings → Bluetooth and pair a compatible controller. NVIDIA lists Xbox, PlayStation DualSense/DualShock and supported MFi controllers among supported controller families.
-3. **Open Cloudy.** Tap Launch GeForce NOW or the GeForce NOW quick-launch card.
-4. **Sign in on NVIDIA's official page.** Cloudy does not request or store your NVIDIA password separately.
-5. **Find a supported game.** Follow the game's store and publisher sign-in prompts. You may need to own the game.
+3. **Open Cloudy.** Tap **Try GeForce NOW in Cloudy** or the GeForce NOW quick-launch card. Cloudy requests the desktop webpage layout for the service.
+4. **Test the NVIDIA page.** Sign in only on NVIDIA's official page. Cloudy does not request or store your NVIDIA password separately. If NVIDIA still shows its Safari Home Screen setup instructions or refuses to start a session, the embedded browser is not accepted by the service.
+5. **Find a supported game.** Follow the game's store and publisher sign-in prompts. You may need to own the game. Successful sign-in does not guarantee streaming playback in WKWebView.
 6. **Play with the controller.** On iPad, use the physical mouse/keyboard for menus and text entry; use the compatible controller for gameplay.
 7. **Use Cloudy tools as needed.** Input Lab checks native pointer movement, Network Lab tests website reachability, and the session HUD gives access to browser navigation and pointer-lock controls.
 
